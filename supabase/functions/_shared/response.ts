@@ -49,6 +49,8 @@ function parseXml(xml: string): Parsed {
 
 function parseJson(text: string): Parsed {
   const j = JSON.parse(text);
+  const err = j.OpenAPI_ServiceResponse?.cmmMsgHeader;
+  if (err) throw new PublicDataError(`공공데이터포털 오류: ${err.returnAuthMsg ?? err.errMsg ?? 'UNKNOWN_ERROR'}`, String(err.returnReasonCode ?? ''));
   const root = j.response ?? j;
   const header = root.header ?? {};
   const body = root.body ?? {};
@@ -69,6 +71,10 @@ function parseJson(text: string): Parsed {
 export function parseResponse(text: string): Parsed {
   const t = text.trim();
   const parsed = t.startsWith('{') ? parseJson(t) : parseXml(t);
+  // 정상 응답이면 resultCode 또는 body/items 가 있다. 없으면(게이트웨이 오류·빈 응답 등) 빈 결과로 넘기지 말고 오류로
+  if (!parsed.resultCode && !parsed.items.length && !/<(body|items|totalCount)[\s>]|"(body|items|totalCount)"/.test(t)) {
+    throw new PublicDataError(`공공데이터포털 예상 밖 응답: ${t.slice(0, 160) || '(빈 응답)'}`, 'unexpected');
+  }
   if (parsed.resultCode && !/^0+$/.test(parsed.resultCode)) {
     throw new PublicDataError(`공공데이터포털 오류: ${parsed.resultMsg || parsed.resultCode}`, parsed.resultCode);
   }

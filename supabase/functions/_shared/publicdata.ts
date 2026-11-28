@@ -35,7 +35,7 @@ export class PublicDataClient {
   async page(url: string, params: Record<string, string | number>) {
     const qs = new URLSearchParams({ serviceKey: normalizeKey(this.key), ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) });
     let lastErr: unknown;
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < 6; attempt++) {
       const wait = this.last + this.minIntervalMs - Date.now();
       if (wait > 0) await sleep(wait);
       this.last = Date.now();
@@ -48,9 +48,9 @@ export class PublicDataClient {
         return parseResponse(text);
       } catch (e) {
         lastErr = e;
-        const retryable = !(e instanceof PublicDataError) || ['22', '23', '500', '502', '503', '504'].includes(e.code);
+        const retryable = !(e instanceof PublicDataError) || ['01', '04', '22', '23', '500', '502', '503', '504', 'unexpected'].includes(e.code);
         if (!retryable) throw e;
-        await sleep(800 * (attempt + 1));
+        await sleep(1500 * (attempt + 1));
       }
     }
     throw lastErr;
