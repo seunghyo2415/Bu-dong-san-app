@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { parseRouteGrid } from './commute';
 import { CSV_TEMPLATE, haversineM, isWaypoint, nearest, parseRouteCsv, parseRouteTable, parseStopLocationCsv, splitPath, stopSearchQueries, uniqueStops, walkMinutes } from './commute';
 
 // ⚠️ 지어낸 예시 표 (실제 회사 노선표 아님) — 받은 형식의 구조만 흉내
@@ -82,5 +83,26 @@ describe('정류장 검색어·보정 파일', () => {
       { name: '진목', lat: null, lng: null, place: '', estimated: false, notFound: true },
     ]);
     expect(parseStopLocationCsv('노선명,순번,정류장명\n')).toEqual([]);
+  });
+  it('2교대 노선현황 표 (↑ = 위와 같음, 두 줄에 한 노선)', () => {
+    const rows = [
+      ['', '■ 노선현황'],
+      ['', '구분', 'NO', '노선명', '출발지/출발시간', '', '경유 정류장', '', '', '퇴근'],
+      ['', '', '', '', '1직', '2직'],
+      ['', '1직', 1, '무거', '문수중학교 입구', '', '신한은행', '남운프라자\r\n(무거 위브자이)', '회사', '2대'],
+      ['', '', '', '', '05:25', '14:10'],
+      ['', '', 2, '', '문수중학교 입구', '', '↑', '↑', '↑'],
+      ['', '', '', '', '05:30', '-'],
+      ['', '', 1, '언양', '영화초(직행)', '', '외동 도서관 05:40 / 14:05', '모화 04199 → 효청', '회사'],
+      ['', '', '', '', '05:25', ''],
+    ];
+    const r = parseRouteGrid(rows);
+    expect(r).toHaveLength(2);
+    expect(r[0]).toMatchObject({ region: '무거', stops: ['문수중학교 입구', '신한은행', '남운프라자 (무거 위브자이)', '회사'] });
+    expect(r[0].departures).toEqual([
+      { boardAt: '문수중학교 입구', shift1: '05:25', shift2: '14:10' },
+      { boardAt: '문수중학교 입구', shift1: '05:30', shift2: null },
+    ]);
+    expect(r[1].stops).toEqual(['영화초', '외동 도서관', '모화', '효청', '회사']);
   });
 });

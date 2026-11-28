@@ -61,7 +61,7 @@ function findHeader(rows: unknown[][]) {
 /** 형식 A: 2차원 셀 배열(엑셀 시트) → 노선 목록 */
 export function parseRouteTable(rows: unknown[][]): CommuteRoute[] {
   const h = findHeader(rows);
-  if (!h) return [];
+  if (!h) return parseRouteGrid(rows);
   const routes = new Map<string, CommuteRoute>();
   let region = '';
   let path = '';
@@ -85,6 +85,71 @@ export function parseRouteTable(rows: unknown[][]): CommuteRoute[] {
     route.departures.push({ boardAt: boardAt || route.stops[0], shift1: timeOf(row[2]), shift2: timeOf(row[3]) });
   }
   return [...routes.values()].filter((x) => x.stops.length >= 2);
+}
+
+/**
+ * 형식 C: "노선명 | 출발지/출발시간 | 경유 정류장 … | 퇴근" 표 (2교대 노선현황).
+ * 노선마다 두 줄: 윗줄 = NO·노선명·출발지·경유 정류장들, 아랫줄 = 1직·2직 출발 시간.
+ * 경유 칸의 "↑"는 바로 위 노선과 같은 정류장, 노선명이 비어 있으면 위 노선명을 이어 씀.
+ */
+export function parseRouteGrid(rows: unknown[][]): CommuteRoute[] {
+  const hr = rows.findIndex((r) => (r ?? []).some((c) => clean(c) === '노선명') && (r ?? []).some((c) => /경유/.test(clean(c))));
+  if (hr < 0) return [];
+  const head = (rows[hr] ?? []).map(clean);
+  const nameCol = head.indexOf('노선명');
+  const noCol = head.indexOf('NO');
+  const fromCol = head.findIndex((c) => /출발지/.test(c));
+  const viaCol = head.findIndex((c) => /경유/.test(c));
+  let endCol = head.findIndex((c, i) => i > viaCol && /퇴근|비고/.test(c));
+  if (endCol < 0) endCol = head.length;
+  if (nameCol < 0 || fromCol < 0 || viaCol < 0) return [];
+
+  const routes = new Map<string, CommuteRoute>();
+  let region = '';
+  let prevVia: string[] = [];
+  // 정류장 칸에 같이 적힌 시간("05:40 / 14:05")·정류장 번호("04199")·운행 메모("(직행)", "(다운 경유)")는 이름에서 뺀다
+  const stopName = (v: string) =>
+    v
+      .replace(/\s*\d{1,2}:\d{2}.*$/, '')
+      .replace(/\s+\d{5}$/, '')
+      .replace(/\s*\((직행|[^)]*경유)\)/g, '')
+      .trim();
+  const firstLine = (v: unknown) => (v == null ? '' : String(v).split(/\r?\n/)[0].replace(/\s+/g, ' ').trim());
+  for (let r = hr + 1; r < rows.length; r++) {
+    const row = rows[r] ?? [];
+    const from = stopName(firstLine(row[fromCol]));
+    const no = noCol >= 0 ? clean(row[noCol]) : '';
+    if (!from || /^\d{1,2}:\d{2}/.test(from) || typeof row[fromCol] === 'number' || (noCol >= 0 && !/^\d+$/.test(no))) continue;
+    const name = clean(row[nameCol]);
+    if (name) region = name.replace(/\s/g, '');
+    const cells: string[] = [];
+    for (let c = viaCol; c < endCol; c++) cells.push(stopName(clean(row[c])));
+    const via: string[] = [];
+    cells.forEach((v, i) => {
+      const cell = v === '↑' ? prevVia[i] ?? '' : v;
+      // 한 칸에 "경주역 → 팔우정"처럼 여러 정류장이 들어 있으면 나눔
+      for (const part of cell.split(/\s*(?:→|->|⇒)\s*/)) {
+        const name = stopName(part);
+        if (name) via.push(name);
+      }
+    });
+    prevVia = cells.map((v, i) => (v === '↑' ? prevVia[i] ?? '' : v));
+    const stops = [from, ...via];
+    if (stops.length < 2) continue;
+    const times = rows[r + 1] ?? [];
+    const key = `${region}|${stops.join('>')}`;
+    let route = routes.get(key);
+    if (!route) {
+      route = { id: `r${routes.size + 1}`, region, stops, departures: [] };
+      routes.set(key, route);
+    }
+    const t = (v: unknown) => {
+      const x = timeOf(v);
+      return x && /\d{1,2}:\d{2}/.test(x) ? x : null;
+    };
+    route.departures.push({ boardAt: from, shift1: t(times[fromCol]), shift2: t(times[fromCol + 1]) });
+  }
+  return [...routes.values()];
 }
 
 /** 형식 B: CSV 문자열 (노선명,순번,정류장명,1조,2조) */
