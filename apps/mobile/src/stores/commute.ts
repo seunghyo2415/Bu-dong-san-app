@@ -25,6 +25,27 @@ type State = {
 
 export const COMPANY_WORD = '회사';
 
+const stopKey = (name: string) => name.replace(/\s+/g, '');
+const stopCore = (name: string) => stopKey(name.replace(/\([^)]*\)/g, ''));
+
+/** 새 노선의 정류장마다 이전에 찾아 둔 위치를 이름(정확히 → 띄어쓰기 무시 → 괄호 무시)으로 찾아 이어 줌 */
+export function carryOverStops(routes: CommuteRoute[], prev: Record<string, StopGeo>): Record<string, StopGeo> {
+  const byKey = new Map<string, StopGeo>();
+  const byCore = new Map<string, StopGeo>();
+  for (const [name, geo] of Object.entries(prev)) {
+    if (!geo.location) continue;
+    if (!byKey.has(stopKey(name))) byKey.set(stopKey(name), geo);
+    if (!byCore.has(stopCore(name))) byCore.set(stopCore(name), geo);
+  }
+  const out: Record<string, StopGeo> = {};
+  for (const name of new Set(routes.flatMap((r) => r.stops))) {
+    if (name === COMPANY_WORD || isWaypoint(name)) continue;
+    const geo = (prev[name]?.location ? prev[name] : undefined) ?? byKey.get(stopKey(name)) ?? (stopCore(name) ? byCore.get(stopCore(name)) : undefined);
+    if (geo) out[name] = geo;
+  }
+  return out;
+}
+
 export const useCommute = create<State>()(
   persist(
     (set) => ({
@@ -33,7 +54,8 @@ export const useCommute = create<State>()(
       routes: [],
       stops: {},
       company: { name: '현대자동차 울산공장', location: null },
-      setImport: (routes, fileName) => set({ routes, fileName, importedAt: new Date().toISOString(), stops: {} }),
+      // 새 노선표를 넣어도 이름이 같은(띄어쓰기·괄호만 다른) 정류장은 이전 위치를 그대로 이어 씀
+      setImport: (routes, fileName) => set((s) => ({ routes, fileName, importedAt: new Date().toISOString(), stops: carryOverStops(routes, s.stops) })),
       setStop: (name, geo) => set((s) => ({ stops: { ...s.stops, [name]: geo } })),
       setStops: (stops) => set((s) => ({ stops: { ...s.stops, ...stops } })),
       setCompany: (company) => set({ company }),
