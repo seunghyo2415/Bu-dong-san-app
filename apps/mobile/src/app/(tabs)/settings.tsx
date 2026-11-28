@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import * as Updates from 'expo-updates';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Card, Chip } from '@/components/ui';
 import { dataSource } from '@/data';
@@ -22,6 +23,34 @@ function Item({ icon, title, sub, href }: { icon: IconName; title: string; sub?:
         {sub ? <Text style={{ color: c.textSub, fontSize: 13, marginTop: 2 }}>{sub}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={18} color={c.textSub} />
+    </Pressable>
+  );
+}
+
+/** 지금 앱이 어떤 버전(업데이트)으로 돌고 있는지 + 지금 바로 업데이트 확인 */
+function UpdateInfo() {
+  const c = usePalette();
+  const when = Updates.createdAt ? Updates.createdAt.toLocaleString('ko-KR') : null;
+  const check = async () => {
+    if (!Updates.isEnabled) return Alert.alert('업데이트 확인', '이 실행 환경에서는 업데이트를 쓸 수 없어요 (개발용 실행).');
+    try {
+      const r = await Updates.checkForUpdateAsync();
+      if (!r.isAvailable) return Alert.alert('업데이트 확인', '최신 버전이에요.');
+      await Updates.fetchUpdateAsync();
+      Alert.alert('업데이트 확인', '새 버전을 받았어요. 지금 적용할까요?', [
+        { text: '나중에' },
+        { text: '지금 적용', onPress: () => void Updates.reloadAsync() },
+      ]);
+    } catch (e) {
+      Alert.alert('업데이트 확인 실패', String(e instanceof Error ? e.message : e));
+    }
+  };
+  return (
+    <Pressable onPress={check} style={{ marginTop: space.sm }}>
+      <Text style={{ color: c.textSub, fontSize: 12, lineHeight: 18 }}>
+        앱 버전 {Updates.runtimeVersion ?? '-'} · {Updates.isEmbeddedLaunch ? '설치 파일 그대로' : `업데이트 ${when ?? ''}`} · 채널 {Updates.channel ?? '없음'}
+      </Text>
+      <Text style={{ color: c.primary, fontSize: 13, fontWeight: '700', marginTop: 4 }}>지금 업데이트 확인</Text>
     </Pressable>
   );
 }
@@ -57,6 +86,7 @@ export default function SettingsScreen() {
         <Text style={{ color: c.textSub, fontSize: 12, marginTop: space.sm, lineHeight: 18 }}>
           데이터: {dataSource.mode === 'mock' ? '목업(가짜) 데이터' : '실제 데이터 (Supabase)'} · 카카오 장소 검색: {places.available ? (places.status === 'ready' ? '연결됨' : places.status === 'error' ? '오류' : '연결 중') : '키 없음'}
         </Text>
+        <UpdateInfo />
       </Card>
     </ScrollView>
   );
