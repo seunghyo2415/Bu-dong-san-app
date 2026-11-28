@@ -13,7 +13,7 @@ import { geocodeStops } from '@/features/commute/geocode';
 import { usePlaces, type Place } from '@/features/places/KakaoServices';
 import { naverSearch } from '@/features/places/naver';
 import { useAppStore } from '@/stores/app-store';
-import { COMPANY_WORD, useCommute, type StopGeo } from '@/stores/commute';
+import { COMPANY_WORD, stopCore, stopKey, useCommute, type StopGeo } from '@/stores/commute';
 import { radius, space, usePalette } from '@/theme/colors';
 
 /** 정류장이 들어 있는 노선과 앞·뒤 정류장 (같은 이름 아파트가 많을 때 어디인지 알 수 있게) */
@@ -72,16 +72,22 @@ export default function CommuteScreen() {
             Alert.alert('노선표를 먼저 불러와 주세요', '위치 보정 파일은 노선표(엑셀)를 불러온 뒤에 넣어요.');
             return;
           }
-          const names = new Set(uniqueStops(routes, COMPANY_WORD));
+          // 이름이 정확히 같지 않아도(띄어쓰기·괄호 차이) 같은 정류장으로 맞춰 넣음
+          const names = uniqueStops(routes, COMPANY_WORD);
+          const exact = new Set(names);
+          const byKey = new Map(names.map((n) => [stopKey(n), n]));
+          const byCore = new Map(names.filter((n) => stopCore(n)).map((n) => [stopCore(n), n]));
           const patch: Record<string, StopGeo> = {};
           for (const l of locs) {
-            if (!names.has(l.name)) continue;
-            patch[l.name] = l.notFound
+            const target = exact.has(l.name) ? l.name : byKey.get(stopKey(l.name)) ?? byCore.get(stopCore(l.name));
+            if (!target || (patch[target] && !l.notFound && patch[target].location)) continue;
+            patch[target] = l.notFound
               ? { location: null, status: 'notfound' }
               : { location: { lat: l.lat, lng: l.lng }, status: l.estimated ? 'estimated' : 'manual', placeName: l.place || (l.estimated ? '추정 위치' : undefined) };
           }
           setStops(patch);
-          Alert.alert('위치를 넣었어요', `정류장 ${Object.keys(patch).length}곳 위치를 적용했어요.${locs.length > Object.keys(patch).length ? ` (노선표에 없는 이름 ${locs.length - Object.keys(patch).length}곳은 건너뜀)` : ''}`);
+          const skipped = locs.length - Object.keys(patch).length;
+          Alert.alert('위치를 넣었어요', `정류장 ${Object.keys(patch).length}곳 위치를 적용했어요.${skipped > 0 ? ` (지금 노선표에 없는 이름 ${skipped}곳은 건너뜀 — 노선표가 최신인지 확인해 주세요)` : ''}`);
           return;
         }
       }

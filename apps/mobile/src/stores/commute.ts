@@ -25,8 +25,8 @@ type State = {
 
 export const COMPANY_WORD = '회사';
 
-const stopKey = (name: string) => name.replace(/\s+/g, '');
-const stopCore = (name: string) => stopKey(name.replace(/\([^)]*\)/g, ''));
+export const stopKey = (name: string) => name.replace(/\s+/g, '');
+export const stopCore = (name: string) => stopKey(name.replace(/\([^)]*\)/g, ''));
 
 /** 새 노선의 정류장마다 이전에 찾아 둔 위치를 이름(정확히 → 띄어쓰기 무시 → 괄호 무시)으로 찾아 이어 줌 */
 export function carryOverStops(routes: CommuteRoute[], prev: Record<string, StopGeo>): Record<string, StopGeo> {
