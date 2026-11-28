@@ -50,7 +50,7 @@ export function buildKakaoMapHtml(opts: {
   .dark .rg { background: rgba(241,243,245,.92); color: #15171A; }
   .bs { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); cursor: pointer; }
   .bt { background: #fff; color: #15171A; border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.25);
-        white-space: pre-line; max-width: 220px; transform: translateY(-14px); }
+        white-space: pre-line; max-width: 240px; max-height: 45vh; overflow-y: auto; transform: translateY(-14px); }
   .me { width: 16px; height: 16px; border-radius: 50%; background: #1F6FEB; border: 3px solid #fff;
         box-shadow: 0 0 0 6px rgba(31,111,235,.25); }
 </style>
@@ -130,10 +130,25 @@ export function buildKakaoMapHtml(opts: {
       bbox: { sw: { lat: sw.getLat(), lng: sw.getLng() }, ne: { lat: ne.getLat(), lng: ne.getLng() } } });
   }
 
+  // 통근버스: 정류장 점만 항상 표시, 정류장을 누르면 그 정류장을 지나는 노선 선만 표시
+  var busLines = [], busStops = {};
   function clearBus() {
     busObjs.forEach(function (o) { o.setMap(null); });
-    busObjs = [];
+    busObjs = []; busLines = []; busStops = {};
     if (busTip) { busTip.setMap(null); busTip = null; }
+  }
+  function busSelect(name) {
+    var on = {};
+    busLines.forEach(function (l) {
+      var hit = name != null && l.names.indexOf(name) >= 0;
+      l.line.setMap(hit ? map : null);
+      if (hit) l.names.forEach(function (n) { on[n] = true; });
+    });
+    Object.keys(busStops).forEach(function (n) {
+      var st = busStops[n];
+      st.el.style.opacity = name == null || on[n] ? '1' : '0.35';
+      st.el.style.transform = n === name ? 'scale(1.5)' : '';
+    });
   }
   function setBusLayer(routes) {
     clearBus();
@@ -141,16 +156,22 @@ export function buildKakaoMapHtml(opts: {
     routes.forEach(function (r) {
       var line = new kakao.maps.Polyline({
         path: r.path.map(function (p) { return new kakao.maps.LatLng(p.lat, p.lng); }),
-        strokeWeight: 4, strokeColor: r.color, strokeOpacity: 0.75, strokeStyle: 'solid'
+        strokeWeight: 5, strokeColor: r.color, strokeOpacity: 0.85, strokeStyle: 'solid'
       });
-      line.setMap(map); busObjs.push(line);
+      busObjs.push(line);
+      busLines.push({ line: line, names: r.stops.map(function (st) { return st.name; }) });
       r.stops.forEach(function (st) {
+        if (busStops[st.name]) { busStops[st.name].infos.push(st.info); return; }
         var d = document.createElement('div'); d.className = 'bs'; d.style.background = r.color;
+        var rec = { el: d, infos: [st.info] };
+        busStops[st.name] = rec;
         d.addEventListener('click', function (ev) {
           ev.stopPropagation();
           if (busTip) busTip.setMap(null);
-          var t = document.createElement('div'); t.className = 'bt'; t.textContent = st.info;
-          busTip = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(st.lat, st.lng), content: t, yAnchor: 1, zIndex: 6 });
+          busSelect(st.name);
+          var t = document.createElement('div'); t.className = 'bt';
+          t.textContent = st.name + '\\n' + rec.infos.join('\\n\\n');
+          busTip = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(st.lat, st.lng), content: t, yAnchor: 1.15, zIndex: 6 });
           busTip.setMap(map);
           send({ type: 'busStopPress', name: st.name });
         });
@@ -201,6 +222,7 @@ export function buildKakaoMapHtml(opts: {
       kakao.maps.event.addListener(map, 'idle', reportIdle);
       kakao.maps.event.addListener(map, 'click', function (e) {
         if (busTip) { busTip.setMap(null); busTip = null; }
+        busSelect(null);
         send({ type: 'mapPress', lat: e.latLng.getLat(), lng: e.latLng.getLng() });
       });
       send({ type: 'ready' });
