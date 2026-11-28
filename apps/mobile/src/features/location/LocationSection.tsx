@@ -80,7 +80,7 @@ export function LocationSection({ d }: { d: ComplexDetail }) {
           </Text>
           {busStop.routes.slice(0, 4).map((r) => (
             <Text key={r.id} style={{ color: c.textSub, fontSize: 13, marginTop: 4 }}>
-              [{r.region}] {r.departures.slice(0, 3).map((x) => `${x.boardAt} ${[x.shift1 && `1조 ${x.shift1}`, x.shift2 && `2조 ${x.shift2}`].filter(Boolean).join('·')}`).join(' / ')}
+              [{r.region}] {r.departures.slice(0, 3).map((x) => `${x.boardAt} ${[x.shift1 && `1직 ${x.shift1}`, x.shift2 && `2직 ${x.shift2}`].filter(Boolean).join('·')}`).join(' / ')}
             </Text>
           ))}
           <Text style={{ color: c.textSub, fontSize: 12, marginTop: 6 }}>시간은 노선표의 첫 탑승지 출발 시각이에요. 도보 시간은 직선거리 기준 추정이에요.</Text>

@@ -14,7 +14,7 @@ export function buildBusLayer(routes: CommuteRoute[], stops: Record<string, Stop
       const no = (seen[r.region] = (seen[r.region] ?? 0) + 1);
       const color = COLORS[regions.indexOf(r.region) % COLORS.length];
       const path = routePath(r, stops, company);
-      const times = r.departures.map((d) => `${d.boardAt} ${[d.shift1 && `1조 ${d.shift1}`, d.shift2 && `2조 ${d.shift2}`].filter(Boolean).join(' / ')}`).join('\n');
+      const times = r.departures.map((d) => `${d.boardAt} ${[d.shift1 && `1직 ${d.shift1}`, d.shift2 && `2직 ${d.shift2}`].filter(Boolean).join(' / ')}`).join('\n');
       return {
         color,
         path: path.map((p) => p.location),
