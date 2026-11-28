@@ -157,11 +157,15 @@ export function stopSearchQueries(stop: string): string[] {
   return out;
 }
 
-/** 위치 보정 파일(CSV: 정류장명,위도,경도[,찾은 장소,상태]) 읽기 */
-export function parseStopLocationCsv(csv: string): { name: string; lat: number; lng: number; place: string; estimated: boolean }[] {
+export type StopLocationRow =
+  | { name: string; lat: number; lng: number; place: string; estimated: boolean; notFound: false }
+  | { name: string; lat: null; lng: null; place: string; estimated: false; notFound: true };
+
+/** 위치 보정 파일(CSV: 정류장명,위도,경도[,찾은 장소,상태]) 읽기. 위도·경도가 비어 있으면 '위치 못 찾음'으로 */
+export function parseStopLocationCsv(csv: string): StopLocationRow[] {
   const rows = csv.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
   if (!rows.length || !/위도/.test(rows[0])) return [];
-  const out: { name: string; lat: number; lng: number; place: string; estimated: boolean }[] = [];
+  const out: StopLocationRow[] = [];
   for (const line of rows.slice(1)) {
     // 정류장 이름에 쉼표가 있을 수 있어 따옴표 처리
     const cells: string[] = [];
@@ -176,9 +180,15 @@ export function parseStopLocationCsv(csv: string): { name: string; lat: number; 
     }
     cells.push(cur);
     const [name, lat, lng, place = '', status = ''] = cells.map((c) => c.trim());
+    if (!name) continue;
+    if (!lat && !lng) {
+      out.push({ name, lat: null, lng: null, place, estimated: false, notFound: true });
+      continue;
+    }
     const la = Number(lat);
     const ln = Number(lng);
-    if (name && Number.isFinite(la) && Number.isFinite(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180) out.push({ name, lat: la, lng: ln, place, estimated: status.includes('추정') });
+    if (Number.isFinite(la) && Number.isFinite(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180 && (la !== 0 || ln !== 0))
+      out.push({ name, lat: la, lng: ln, place, estimated: status.includes('추정'), notFound: false });
   }
   return out;
 }

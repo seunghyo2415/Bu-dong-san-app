@@ -75,10 +75,11 @@ describe('정류장 검색어·보정 파일', () => {
     expect(isWaypoint('마바 정류장(사아 아파트)')).toBe(false);
   });
   it('보정 파일 읽기 (따옴표 속 쉼표)', () => {
-    const r = parseStopLocationCsv('\uFEFF정류장명,위도,경도,찾은 장소,상태\n"효성 1,2차 사이",35.6,129.4,어느 아파트,확인\n간판,35.5,129.3,,추정(앞뒤 정류장 중간)\n잘못된줄,abc,1');
+    const r = parseStopLocationCsv('\uFEFF정류장명,위도,경도,찾은 장소,상태\n"효성 1,2차 사이",35.6,129.4,어느 아파트,확인\n간판,35.5,129.3,,추정(앞뒤 정류장 중간)\n잘못된줄,abc,1\n진목,,,,못 찾음');
     expect(r).toEqual([
-      { name: '효성 1,2차 사이', lat: 35.6, lng: 129.4, place: '어느 아파트', estimated: false },
-      { name: '간판', lat: 35.5, lng: 129.3, place: '', estimated: true },
+      { name: '효성 1,2차 사이', lat: 35.6, lng: 129.4, place: '어느 아파트', estimated: false, notFound: false },
+      { name: '간판', lat: 35.5, lng: 129.3, place: '', estimated: true, notFound: false },
+      { name: '진목', lat: null, lng: null, place: '', estimated: false, notFound: true },
     ]);
     expect(parseStopLocationCsv('노선명,순번,정류장명\n')).toEqual([]);
   });

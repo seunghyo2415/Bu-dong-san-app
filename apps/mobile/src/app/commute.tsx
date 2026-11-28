@@ -75,7 +75,10 @@ export default function CommuteScreen() {
           const names = new Set(uniqueStops(routes, COMPANY_WORD));
           const patch: Record<string, StopGeo> = {};
           for (const l of locs) {
-            if (names.has(l.name)) patch[l.name] = { location: { lat: l.lat, lng: l.lng }, status: l.estimated ? 'estimated' : 'manual', placeName: l.place || (l.estimated ? '추정 위치' : undefined) };
+            if (!names.has(l.name)) continue;
+            patch[l.name] = l.notFound
+              ? { location: null, status: 'notfound' }
+              : { location: { lat: l.lat, lng: l.lng }, status: l.estimated ? 'estimated' : 'manual', placeName: l.place || (l.estimated ? '추정 위치' : undefined) };
           }
           setStops(patch);
           Alert.alert('위치를 넣었어요', `정류장 ${Object.keys(patch).length}곳 위치를 적용했어요.${locs.length > Object.keys(patch).length ? ` (노선표에 없는 이름 ${locs.length - Object.keys(patch).length}곳은 건너뜀)` : ''}`);
