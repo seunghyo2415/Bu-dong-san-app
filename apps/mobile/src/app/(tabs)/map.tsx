@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, EmptyState, MockBadge, Skeleton } from '@/components/ui';
@@ -15,7 +15,7 @@ import { KAKAO_JS_KEY, KakaoMap } from '@/features/map/KakaoMap';
 import { buildBusLayer } from '@/features/commute/layer';
 import { levelToMode } from '@/map-web/kakao-map-html';
 import { useAppStore } from '@/stores/app-store';
-import { useCommute } from '@/stores/commute';
+import { editedLabel, useCommute } from '@/stores/commute';
 import { radius, space, usePalette } from '@/theme/colors';
 
 const INITIAL_LEVEL = 9;
@@ -45,6 +45,24 @@ export default function MapScreen() {
   const params = useLocalSearchParams<{ bus?: string }>();
   const commute = useCommute();
   const [showBus, setShowBus] = useState(false);
+  // 통근버스 정류장: 지도에서 누른 정류장 / 위치 옮기는 중인 정류장
+  const [busStop, setBusStop] = useState<string | null>(null);
+  const [movingStop, setMovingStop] = useState<string | null>(null);
+  const onMapPressed = (p: LatLng) => {
+    if (!movingStop) return setTapped(p);
+    const name = movingStop;
+    Alert.alert('정류장 위치 옮기기', `「${name}」을(를) 누른 곳으로 옮길까요?`, [
+      { text: '다시 고르기', style: 'cancel' },
+      {
+        text: '옮기기',
+        onPress: () => {
+          commute.setStop(name, { location: p, status: 'manual', placeName: '지도에서 직접 지정', editedAt: new Date().toISOString() });
+          setMovingStop(null);
+          setBusStop(null);
+        },
+      },
+    ]);
+  };
   useEffect(() => {
     if (params.bus) setShowBus(true);
   }, [params.bus]);
@@ -108,7 +126,8 @@ export default function MapScreen() {
             if (m.kind === 'complex') router.push(`/complex/${m.id}`);
             else focusMap(m.location, m.id.startsWith('sgg:') ? 7 : 5);
           }}
-          onMapPress={(p) => setTapped(p)}
+          onMapPress={onMapPressed}
+          onBusStopPress={(n) => !movingStop && setBusStop(n)}
           onError={(msg) => setMapError(msg)}
         />
       ) : null}
@@ -185,8 +204,39 @@ export default function MapScreen() {
         </View>
       ) : null}
 
+      {/* 통근버스 정류장을 눌렀을 때: 상태 + 위치 옮기기 */}
+      {showMap && showBus && (busStop || movingStop) ? (
+        <View style={[styles.tapCard, { backgroundColor: c.card, borderColor: movingStop ? c.primary : c.border, bottom: 84 }]}>
+          <View style={{ flex: 1 }}>
+            {movingStop ? (
+              <>
+                <Text style={{ color: c.primary, fontWeight: '800', fontSize: 15 }}>📍 「{movingStop}」 옮길 곳을 지도에서 누르세요</Text>
+                <Text style={{ color: c.textSub, fontSize: 13, marginTop: 2 }}>지도를 움직여 정확한 곳을 찾은 뒤 누르면 돼요</Text>
+              </>
+            ) : (
+              <>
+                <Text style={{ color: c.text, fontWeight: '800', fontSize: 15 }}>{busStop}</Text>
+                <Text style={{ color: c.textSub, fontSize: 13, marginTop: 2 }}>
+                  {editedLabel(commute.stops[busStop!]) ??
+                    (commute.stops[busStop!]?.status === 'estimated' ? '앞뒤 정류장으로 추정한 위치' : commute.stops[busStop!]?.placeName ?? '자동으로 찾은 위치')}
+                </Text>
+              </>
+            )}
+          </View>
+          {movingStop ? (
+            <Pressable onPress={() => setMovingStop(null)} hitSlop={10}>
+              <Text style={{ color: c.textSub, fontWeight: '700' }}>취소</Text>
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => { setTapped(null); setMovingStop(busStop); }} style={{ backgroundColor: c.primary, borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: 12 }}>
+              <Text style={{ color: '#fff', fontWeight: '800' }}>위치 옮기기</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
+
       {/* 지도 빈 곳을 눌렀을 때: 그 위치 건물 정보 (4단계에서 건축물대장 연결) */}
-      {showMap && tapped ? (
+      {showMap && tapped && !busStop && !movingStop ? (
         <View style={[styles.tapCard, { backgroundColor: c.card, borderColor: c.border, bottom: 84 }]}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: c.text, fontWeight: '700', fontSize: 15 }}>이 위치의 건물 정보</Text>

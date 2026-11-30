@@ -177,6 +177,7 @@ export function buildKakaoMapHtml(opts: {
           var hits = busSelect(st.name);
           var t = document.createElement('div'); t.className = 'bt';
           var h = document.createElement('div'); h.style.fontWeight = '800'; h.textContent = st.name; t.appendChild(h);
+          if (st.note) { var nt = document.createElement('div'); nt.style.cssText = 'font-size:11px;color:#1F6FEB;margin-top:2px'; nt.textContent = st.note; t.appendChild(nt); }
           hits.forEach(function (x) {
             var row = document.createElement('div'); row.style.marginTop = '6px';
             var dot = document.createElement('span');

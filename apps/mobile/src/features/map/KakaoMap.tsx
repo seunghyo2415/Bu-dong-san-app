@@ -12,7 +12,7 @@ const RNWebView = WebView as unknown as ComponentType<WebViewProps & RefAttribut
 
 export const KAKAO_JS_KEY = process.env.EXPO_PUBLIC_KAKAO_JS_KEY ?? '';
 
-export type BusLayer = { color: string; path: LatLng[]; stops: { name: string; lat: number; lng: number; info: string }[] }[] | null;
+export type BusLayer = { color: string; path: LatLng[]; stops: { name: string; lat: number; lng: number; info: string; note?: string }[] }[] | null;
 
 type Props = {
   busLayer?: BusLayer;
@@ -25,6 +25,7 @@ type Props = {
   onIdle: (bbox: BBox, level: number) => void;
   onMarkerPress: (m: { id: string; kind: MapMarker['kind']; location: LatLng }) => void;
   onMapPress: (p: LatLng) => void;
+  onBusStopPress?: (name: string | null) => void;
   onError: (message: string) => void;
 };
 
@@ -33,10 +34,11 @@ type FromWeb =
   | { type: 'idle'; bbox: BBox; level: number }
   | { type: 'markerPress'; id: string; kind: MapMarker['kind']; lat: number; lng: number }
   | { type: 'mapPress'; lat: number; lng: number }
+  | { type: 'busStopPress'; name: string }
   | { type: 'error'; message: string };
 
 export function KakaoMap(props: Props) {
-  const { markers, priceLabel, focus, myLocation, onIdle, onMarkerPress, onMapPress, onError, busLayer = null } = props;
+  const { markers, priceLabel, focus, myLocation, onIdle, onMarkerPress, onMapPress, onError, onBusStopPress, busLayer = null } = props;
   const ref = useRef<WebViewRef>(null);
   const [ready, setReady] = useState(false);
   const dark = useColorScheme() === 'dark';
@@ -90,7 +92,11 @@ export function KakaoMap(props: Props) {
         onMarkerPress({ id: msg.id, kind: msg.kind, location: { lat: msg.lat, lng: msg.lng } });
         break;
       case 'mapPress':
+        onBusStopPress?.(null);
         onMapPress({ lat: msg.lat, lng: msg.lng });
+        break;
+      case 'busStopPress':
+        onBusStopPress?.(msg.name);
         break;
       case 'error':
         onError(msg.message);

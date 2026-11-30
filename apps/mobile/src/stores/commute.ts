@@ -8,7 +8,24 @@ import type { LatLng } from '@/data';
 /**
  * 통근버스 노선 (사용자가 불러온 파일에서). 회사 내부 자료일 수 있어 이 폰에만 저장하고 서버로 보내지 않는다.
  */
-export type StopGeo = { location: LatLng | null; status: 'ok' | 'notfound' | 'manual' | 'estimated'; placeName?: string; address?: string };
+export type StopGeo = {
+  location: LatLng | null;
+  status: 'ok' | 'notfound' | 'manual' | 'estimated';
+  placeName?: string;
+  address?: string;
+  /** 사용자가 직접 고친 시각 (ISO) */
+  editedAt?: string;
+};
+
+/** "11월 30일 08:30 직접 수정" */
+export function editedLabel(g?: StopGeo | null): string | null {
+  if (!g?.editedAt) return null;
+  const d = new Date(g.editedAt);
+  if (Number.isNaN(d.getTime())) return null;
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${hh}:${mm} 직접 수정`;
+}
 
 type State = {
   fileName: string | null;

@@ -13,7 +13,7 @@ import { geocodeStops } from '@/features/commute/geocode';
 import { usePlaces, type Place } from '@/features/places/KakaoServices';
 import { naverSearch } from '@/features/places/naver';
 import { useAppStore } from '@/stores/app-store';
-import { COMPANY_WORD, stopCore, stopKey, useCommute, type StopGeo } from '@/stores/commute';
+import { COMPANY_WORD, editedLabel, stopCore, stopKey, useCommute, type StopGeo } from '@/stores/commute';
 import { radius, space, usePalette } from '@/theme/colors';
 
 /** 정류장이 들어 있는 노선과 앞·뒤 정류장 (같은 이름 아파트가 많을 때 어디인지 알 수 있게) */
@@ -197,7 +197,7 @@ export default function CommuteScreen() {
         {routes.length ? (
           <Card>
             <Text style={{ color: c.text, fontSize: 16, fontWeight: '800', marginBottom: space.xs }}>정류장 ({stopNames.length})</Text>
-            <Text style={{ color: c.textSub, fontSize: 13, marginBottom: space.sm }}>위치가 틀리거나 못 찾은 정류장은 눌러서 직접 고를 수 있어요.</Text>
+            <Text style={{ color: c.textSub, fontSize: 13, marginBottom: space.sm }}>위치가 틀리거나 못 찾은 정류장은 눌러서 검색으로 고르거나, 지도에서 정류장을 누른 뒤 「위치 옮기기」로 직접 옮길 수 있어요.</Text>
             {[...missing, ...stopNames.filter((s) => !missing.includes(s))].map((s) => {
               const g = stops[s];
               return (
@@ -219,6 +219,7 @@ export default function CommuteScreen() {
                         → {g.placeName} {g.status === 'manual' ? '(직접 지정)' : g.status === 'estimated' ? '(앞뒤 정류장으로 추정)' : ''}
                       </Text>
                     ) : null}
+                    {editedLabel(g) ? <Text style={{ color: c.primary, fontSize: 12, fontWeight: '700' }}>✏️ {editedLabel(g)}</Text> : null}
                   </View>
                 </Pressable>
               );
@@ -296,7 +297,7 @@ function FixStopModal({ name, onClose }: { name: string | null; onClose: () => v
             <Pressable
               key={p.id}
               onPress={() => {
-                if (name) setStop(name, { location: { lat: p.lat, lng: p.lng }, status: 'manual', placeName: p.name, address: p.address });
+                if (name) setStop(name, { location: { lat: p.lat, lng: p.lng }, status: 'manual', placeName: p.name, address: p.address, editedAt: new Date().toISOString() });
                 onClose();
               }}
               style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: c.border }}>
