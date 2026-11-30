@@ -3,11 +3,11 @@
  * 공공데이터 API는 해외에서 접속이 막힐 수 있어, 호출할 때 'x-region: ap-northeast-2'(서울)로 실행되게 한다.
  * 보안: 요청 헤더 x-ingest-secret 이 INGEST_SECRET 과 같아야 실행.
  *
- * body: { "job": "daily" | "trades" | "complexes" | "buildings", "months": 2, "sigungus": ["31140"] }
+ * body: { "job": "daily" | "trades" | "officetel" | "geocodeOfficetels" | "complexes" | "buildings", "months": 2, "sigungus": ["31140"] }
  *   실행 시간 제한(무료 요금제 약 150초) 때문에 큰 작업은 시군구별로 나눠 호출한다.
  */
 import { KakaoClient } from '../_shared/kakao.ts';
-import { finish, syncBuildings, syncComplexes, syncTrades, type JobContext } from '../_shared/jobs.ts';
+import { finish, geocodeOfficetels, syncBuildings, syncComplexes, syncOfficetels, syncTrades, type JobContext } from '../_shared/jobs.ts';
 import { PublicDataClient } from '../_shared/publicdata.ts';
 import { SupabaseSink } from '../_shared/sink.ts';
 
@@ -29,7 +29,12 @@ Deno.serve(async (req) => {
   try {
     if (job === 'complexes') await syncComplexes(ctx, sigungus, { offset: Number(body.offset) || 0, limit: Number(body.limit) || undefined });
     else if (job === 'buildings') await syncBuildings(ctx, { offset: Number(body.offset) || 0, limit: Number(body.limit) || undefined });
-    else await syncTrades(ctx, months, sigungus); // daily / trades: 기본 최근 2개월 (늦게 신고·해제되는 거래 반영)
+    else if (job === 'officetel') await syncOfficetels(ctx, months, sigungus);
+    else if (job === 'geocodeOfficetels') await geocodeOfficetels(ctx);
+    else if (job === 'daily') {
+      await syncTrades(ctx, months, sigungus);
+      await syncOfficetels(ctx, months, sigungus);
+    } else await syncTrades(ctx, months, sigungus); // daily / trades: 기본 최근 2개월 (늦게 신고·해제되는 거래 반영)
     if (!body.skipFinish) await finish(ctx);
     return Response.json({ ok: true, region: Deno.env.get('SB_REGION') ?? null, logs });
   } catch (e) {

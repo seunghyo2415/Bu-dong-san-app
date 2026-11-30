@@ -7,6 +7,8 @@ import { parseResponse, PublicDataError, type Item } from './response.ts';
 export const ENDPOINTS = {
   aptTrade: 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev',
   aptRent: 'https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent',
+  offiTrade: 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade',
+  offiRent: 'https://apis.data.go.kr/1613000/RTMSDataSvcOffiRent/getRTMSDataSvcOffiRent',
   aptListSigungu: 'https://apis.data.go.kr/1613000/AptListService4/getSigunguAptList4',
   kaptBasis: 'https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5',
   kaptDetail: 'https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusDtlInfoV5',
@@ -76,6 +78,12 @@ export class PublicDataClient {
   }
   rents(lawdCd: string, ym: string) {
     return this.all(ENDPOINTS.aptRent, { LAWD_CD: lawdCd, DEAL_YMD: ym });
+  }
+  offiTrades(lawdCd: string, ym: string) {
+    return this.all(ENDPOINTS.offiTrade, { LAWD_CD: lawdCd, DEAL_YMD: ym });
+  }
+  offiRents(lawdCd: string, ym: string) {
+    return this.all(ENDPOINTS.offiRent, { LAWD_CD: lawdCd, DEAL_YMD: ym });
   }
   aptList(sigunguCode: string) {
     return this.all(ENDPOINTS.aptListSigungu, { sigunguCode });

@@ -23,7 +23,9 @@ export function date(v: string | undefined): string | null {
   const t = s(v);
   if (!t) return null;
   let m = t.match(/^(\d{4})[-.]?(\d{2})[-.]?(\d{2})$/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  // 원본에 '19760000'처럼 월·일이 00 으로 오는 경우가 있음 → 01 로 보정 (연도만 의미 있음)
+  const fix = (x: string, max: number) => (Number(x) < 1 || Number(x) > max ? '01' : x);
+  if (m) return `${m[1]}-${fix(m[2], 12)}-${fix(m[3], 31)}`;
   m = t.match(/^(\d{2})\.(\d{1,2})\.(\d{1,2})$/);
   if (m) return `20${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
   return null;
@@ -96,6 +98,17 @@ export function rentRow(it: Item) {
     pre_deposit: int(it.preDeposit),
     pre_monthly_rent: int(it.preMonthlyRent),
   };
+}
+
+// ---------- 오피스텔 매매·전월세 (RTMSDataSvcOffiTrade / OffiRent) ----------
+// 아파트와 필드가 거의 같고 이름만 offiNm. aptNm 자리에 넣어 같은 행 모양으로 만든다.
+export function offiTradeRow(it: Item) {
+  const r = tradeRow({ ...it, aptNm: it.offiNm ?? '', aptSeq: '', aptDong: '' });
+  return r && { ...r, source_key: 'O' + r.source_key.slice(1) };
+}
+export function offiRentRow(it: Item) {
+  const r = rentRow({ ...it, aptNm: it.offiNm ?? '' });
+  return r && { ...r, source_key: 'Q' + r.source_key.slice(1) };
 }
 
 // ---------- 단지 목록 (getSigunguAptList4) ----------

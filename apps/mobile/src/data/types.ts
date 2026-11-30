@@ -27,9 +27,21 @@ export type ComplexSummary = {
   /** 전용 3.3㎡(1평)당 가격(만원) */
   pricePerPyeong: number | null;
   parkingPerHousehold: Sourced<number> | null;
+  /** 총 주차대수 */
+  parkingTotal?: number | null;
+  /** 마지막 매매일 (모든 평형) */
+  lastSaleDate?: string | null;
+  /** 최근 1년 매매 건수 / 전월세 건수 */
+  sales1y?: number;
+  rents1y?: number;
 };
 
 export type ComplexFilters = {
+  /** 비어 있으면 전체 */
+  houseTypes?: HouseType[];
+  builtBefore?: number;
+  parkingTotalMin?: number;
+  sales1yMin?: number;
   priceMin?: number; // 만원
   priceMax?: number;
   areaMin?: number; // 전용 ㎡
@@ -54,6 +66,7 @@ export type MapMarker =
       kind: 'complex';
       id: string;
       name: string;
+      houseType?: HouseType;
       location: LatLng;
       recentPrice: number | null;
       pricePerPyeong: number | null;
@@ -88,7 +101,16 @@ export type Trade = {
   canceled: boolean; // 해제(취소) 여부
 };
 
-export type AreaType = { exclusiveM2: number; supplyM2: number | null; households: number | null };
+export type AreaType = {
+  exclusiveM2: number;
+  supplyM2: number | null;
+  households: number | null;
+  pyeong?: number;
+  /** 이 타입의 최근 1년 매매 건수 */
+  sales1y?: number;
+  lastSale?: { price: number; date: string; floor: number | null } | null;
+  lastJeonse?: { price: number; date: string } | null;
+};
 
 export type ParkingSource = 'kapt' | 'bldrgst';
 
@@ -113,6 +135,8 @@ export type ParkingReview = { score: number; comment: string; date: string };
 
 export type ComplexDetail = ComplexSummary & {
   jibunAddress: string;
+  /** K-apt 단지코드 (아파트만) — 평면도 외부 링크용 */
+  kaptCode?: string | null;
   dongCount: number | null;
   topFloor: number | null;
   builder: string | null;

@@ -25,6 +25,7 @@ export function SummarySection({ d }: { d: ComplexDetail }) {
 
   const facts = (
     [
+      ['종류', d.houseType === 'officetel' ? '오피스텔' : d.houseType === 'rowhouse' ? '연립·다세대' : null],
       ['입주', d.approvedDate ? formatBuiltYear(d.approvedDate) : null],
       ['세대수', d.households ? `${d.households.toLocaleString()}세대` : null],
       ['동 수', d.dongCount != null ? `${d.dongCount}개동` : null],
@@ -51,6 +52,26 @@ export function SummarySection({ d }: { d: ComplexDetail }) {
       </View>
 
       <ExternalAppButtons d={d} />
+
+      <Card>
+        <Text style={{ color: c.textSub, fontSize: 13 }}>거래 활발도</Text>
+        <View style={{ flexDirection: 'row', marginTop: 6 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.textSub, fontSize: 12 }}>마지막 매매</Text>
+            <Text style={{ color: c.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{d.lastSaleDate ? relDate(d.lastSaleDate) : '기록 없음'}</Text>
+            {d.lastSaleDate ? <Text style={{ color: c.textSub, fontSize: 12 }}>{d.lastSaleDate}</Text> : null}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.textSub, fontSize: 12 }}>최근 1년 매매</Text>
+            <Text style={{ color: c.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{d.sales1y ?? 0}건</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.textSub, fontSize: 12 }}>최근 1년 전월세</Text>
+            <Text style={{ color: c.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{d.rents1y ?? 0}건</Text>
+          </View>
+        </View>
+        <SourceNote source="국토교통부 실거래가 (해제 거래 제외)" asOf={d.lastSaleDate ?? ''} />
+      </Card>
 
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <Card style={{ flex: 1 }}>
@@ -88,4 +109,13 @@ export function SummarySection({ d }: { d: ComplexDetail }) {
       {d.recentPrice ? <SourceNote source={d.recentPrice.source} asOf={d.recentPrice.asOf} /> : null}
     </View>
   );
+}
+
+/** '2026-10-07' → '1개월 전' 같은 대략 표현 */
+function relDate(iso: string) {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (days < 1) return '오늘';
+  if (days < 31) return `${days}일 전`;
+  if (days < 365) return `${Math.floor(days / 30)}개월 전`;
+  return `${Math.floor(days / 365)}년 전`;
 }

@@ -42,6 +42,8 @@ export function buildKakaoMapHtml(opts: {
   .cx:after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px;
         border: 6px solid transparent; border-bottom: 0; border-top-color: #1F6FEB; }
   .cx b { display: block; font-size: 13px; }
+  .cx.ot { background: #8E44AD; }
+  .cx.ot:after { border-top-color: #8E44AD; }
   .cx .n { opacity: .9; font-size: 11px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
   .rg { background: rgba(21,23,26,.88); color: #fff; border-radius: 999px; padding: 8px 12px; font-size: 13px;
         text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); white-space: nowrap; }
@@ -103,6 +105,7 @@ export function buildKakaoMapHtml(opts: {
       var main = priceLabel === 'price' ? fmtPrice(m.recentPrice)
                : priceLabel === 'pyeong' ? '평당 ' + fmtPrice(m.pricePerPyeong) : '';
       node = el('cx', main ? [['b', '', main], ['div', 'n', m.name]] : [['div', 'n', m.name]]);
+      if (m.houseType === 'officetel') node.className += ' ot';
     }
     node.addEventListener('click', function (ev) {
       ev.stopPropagation();

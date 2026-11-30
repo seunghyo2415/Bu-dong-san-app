@@ -2,7 +2,7 @@
  * 수집 작업 묶음. Node(내 PC: ingest/cli.ts)와 Deno(Supabase Edge Function: functions/ingest)에서 같이 쓴다.
  */
 import { KakaoClient } from './kakao.ts';
-import { aptListRow, buildingRow, compact, kaptBasisRow, kaptDetailRow, pnuToBuildingParams, rentRow, tradeRow } from './normalize.ts';
+import { aptListRow, buildingRow, compact, kaptBasisRow, kaptDetailRow, offiRentRow, offiTradeRow, pnuToBuildingParams, rentRow, tradeRow } from './normalize.ts';
 import { PublicDataClient, recentMonths } from './publicdata.ts';
 import type { Sink } from './sink.ts';
 
@@ -130,6 +130,43 @@ export async function syncTrades(ctx: JobContext, months: number | string[], sig
     }
     return { rowsIn, rowsOk };
   });
+}
+
+/** 오피스텔 매매·전월세 (실거래 기록으로 단지를 만들고, 위치는 지번 주소로 카카오에서 찾음) */
+export async function syncOfficetels(ctx: JobContext, months: number | string[], sigungus = ULSAN_SIGUNGU) {
+  const yms = Array.isArray(months) ? months : recentMonths(months);
+  return tracked(ctx, 'officetel', { months: yms, sigungus }, async () => {
+    let rowsIn = 0, rowsOk = 0;
+    for (const sgg of sigungus) {
+      for (const ym of yms) {
+        const t = compact((await ctx.pd.offiTrades(sgg, ym)).map(offiTradeRow));
+        const r = compact((await ctx.pd.offiRents(sgg, ym)).map(offiRentRow));
+        await ctx.db.rpcBatched('ingest_offi_trades', t);
+        await ctx.db.rpcBatched('ingest_offi_rents', r);
+        ctx.log(`오피스텔 ${sgg} ${ym}: 매매 ${t.length} · 전월세 ${r.length}`);
+        rowsIn += t.length + r.length;
+        rowsOk += t.length + r.length;
+      }
+    }
+    await geocodeOfficetels(ctx);
+    return { rowsIn, rowsOk };
+  });
+}
+
+export async function geocodeOfficetels(ctx: JobContext) {
+  if (!ctx.kakao) return;
+  const todo = (await ctx.db.rpc<{ id: string; name: string; address: string }[]>('offi_to_geocode', { max_rows: 200 })) ?? [];
+  const out: { id: string; lat?: number; lng?: number; pnu?: string | null }[] = [];
+  await pool(todo, 2, async (c) => {
+    try {
+      const g = await ctx.kakao!.geocode(c.address);
+      out.push(g ? { id: c.id, lat: g.lat, lng: g.lng, pnu: g.pnu } : { id: c.id });
+    } catch (e) {
+      ctx.log(`  좌표 실패 ${c.name}: ${e}`);
+    }
+  });
+  if (out.length) await ctx.db.rpc('set_complex_locations_by_id', { rows: out });
+  ctx.log(`오피스텔 좌표 ${out.filter((x) => x.lat).length}/${todo.length}`);
 }
 
 /** 마무리: 실패했던 매칭 다시 시도 + 요약 갱신 */

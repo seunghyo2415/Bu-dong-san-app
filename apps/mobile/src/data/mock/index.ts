@@ -31,6 +31,10 @@ export function matchesFilters(c: ComplexSummary, f: ComplexFilters): boolean {
   if (f.householdsMin != null && c.households < f.householdsMin) return false;
   const p = c.parkingPerHousehold?.value;
   if (f.parkingMin != null && (p == null || p < f.parkingMin)) return false;
+  if (f.houseTypes?.length && !f.houseTypes.includes(c.houseType)) return false;
+  if (f.builtBefore != null && Number(c.approvedDate.slice(0, 4)) > f.builtBefore) return false;
+  if (f.parkingTotalMin != null && (c.parkingTotal ?? 0) < f.parkingTotalMin) return false;
+  if (f.sales1yMin != null && (c.sales1y ?? 0) < f.sales1yMin) return false;
   return true;
 }
 
