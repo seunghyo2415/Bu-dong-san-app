@@ -36,7 +36,7 @@ async function tracked<T>(ctx: JobContext, job: string, params: unknown, fn: () 
 }
 
 /** 단지 목록 + 기본·상세정보 + 좌표 */
-export async function syncComplexes(ctx: JobContext, sigungus = ULSAN_SIGUNGU) {
+export async function syncComplexes(ctx: JobContext, sigungus = ULSAN_SIGUNGU, range: { offset?: number; limit?: number } = {}) {
   return tracked(ctx, 'complexes', { sigungus }, async () => {
     let rowsIn = 0, rowsOk = 0;
     for (const sgg of sigungus) {
@@ -45,11 +45,13 @@ export async function syncComplexes(ctx: JobContext, sigungus = ULSAN_SIGUNGU) {
       if (wrongPrefix.length) ctx.log(`⚠️ ${sgg}: 법정동코드 앞자리가 다른 단지 ${wrongPrefix.length}곳 (시군구 코드 확인 필요)`);
       ctx.log(`${sgg}: 단지 ${list.length}곳`);
       rowsIn += list.length;
-      await ctx.db.rpcBatched('ingest_apt_list', list);
+      if (!range.offset) await ctx.db.rpcBatched('ingest_apt_list', list);
 
       const basis: NonNullable<ReturnType<typeof kaptBasisRow>>[] = [];
       const detail: NonNullable<ReturnType<typeof kaptDetailRow>>[] = [];
-      await pool(list, 4, async (c) => {
+      const part = list.slice(range.offset ?? 0, range.limit ? (range.offset ?? 0) + range.limit : undefined);
+      ctx.log(`  상세 ${range.offset ?? 0}~${(range.offset ?? 0) + part.length}`);
+      await pool(part, 1, async (c) => {
         try {
           const b = kaptBasisRow((await ctx.pd.kaptBasis(c.kapt_code!)) ?? {});
           if (b) basis.push(b);
@@ -91,7 +93,7 @@ export async function syncBuildings(ctx: JobContext, range: { offset?: number; l
     // 실행 시간 제한 때문에 나눠서 (offset·limit 없으면 전체)
     const pnus = all.slice(range.offset ?? 0, range.limit ? (range.offset ?? 0) + range.limit : undefined);
     let rowsOk = 0;
-    await pool(pnus, 3, async (pnu) => {
+    await pool(pnus, 1, async (pnu) => {
       try {
         const params = pnuToBuildingParams(pnu);
         const recap = compact((await ctx.pd.buildings('recap', params)).map((it) => buildingRow(it, 'recap')));

@@ -25,15 +25,18 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class PublicDataClient {
   private last = 0;
+  /** 포털이 막기 시작하면(04) 더 부르지 않고 바로 멈춤 — 계속 두드리면 차단이 길어짐 */
+  blocked = false;
   constructor(
     private readonly key: string,
     private readonly fetchImpl: FetchLike = fetch,
-    private readonly minIntervalMs = 120, // 초당 호출 제한 대비
+    private readonly minIntervalMs = 700, // 빠르게 많이 부르면 포털이 서버를 한동안 막음(HTTP 에러 04) → 천천히
   ) {}
 
   /** 한 페이지 호출. 네트워크 오류·호출 제한(22,23)은 몇 번 다시 시도 */
   async page(url: string, params: Record<string, string | number>) {
     const qs = new URLSearchParams({ serviceKey: normalizeKey(this.key), ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) });
+    if (this.blocked) throw new PublicDataError('공공데이터포털이 잠시 막았어요(HTTP 에러) — 나중에 이어서 수집', '04');
     let lastErr: unknown;
     for (let attempt = 0; attempt < 6; attempt++) {
       const wait = this.last + this.minIntervalMs - Date.now();
@@ -48,7 +51,8 @@ export class PublicDataClient {
         return parseResponse(text);
       } catch (e) {
         lastErr = e;
-        const retryable = !(e instanceof PublicDataError) || ['01', '04', '22', '23', '500', '502', '503', '504', 'unexpected'].includes(e.code);
+        const retryable = !(e instanceof PublicDataError) || ['01', '22', '23', '500', '502', '503', '504', 'unexpected'].includes(e.code);
+        if (e instanceof PublicDataError && e.code === '04') this.blocked = true;
         if (!retryable) throw e;
         await sleep(1500 * (attempt + 1));
       }

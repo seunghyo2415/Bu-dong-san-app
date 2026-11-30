@@ -27,12 +27,12 @@ Deno.serve(async (req) => {
     log: (m) => logs.push(m),
   };
   try {
-    if (job === 'complexes') await syncComplexes(ctx, sigungus);
+    if (job === 'complexes') await syncComplexes(ctx, sigungus, { offset: Number(body.offset) || 0, limit: Number(body.limit) || undefined });
     else if (job === 'buildings') await syncBuildings(ctx, { offset: Number(body.offset) || 0, limit: Number(body.limit) || undefined });
     else await syncTrades(ctx, months, sigungus); // daily / trades: 기본 최근 2개월 (늦게 신고·해제되는 거래 반영)
     if (!body.skipFinish) await finish(ctx);
-    return Response.json({ ok: true, logs });
+    return Response.json({ ok: true, region: Deno.env.get('SB_REGION') ?? null, logs });
   } catch (e) {
-    return Response.json({ ok: false, error: String(e), logs }, { status: 500 });
+    return Response.json({ ok: false, region: Deno.env.get('SB_REGION') ?? null, error: String(e), logs }, { status: 500 });
   }
 });
