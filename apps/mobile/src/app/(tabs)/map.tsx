@@ -45,6 +45,8 @@ export default function MapScreen() {
   const params = useLocalSearchParams<{ bus?: string }>();
   const commute = useCommute();
   const [showBus, setShowBus] = useState(false);
+  // 단지·가격 마커 전체 숨기기 (지도 자체의 주변 정보를 보고 싶을 때)
+  const [showMarkers, setShowMarkers] = useState(true);
   // 통근버스 정류장: 지도에서 누른 정류장 / 위치 옮기는 중인 정류장
   const [busStop, setBusStop] = useState<string | null>(null);
   const [movingStop, setMovingStop] = useState<string | null>(null);
@@ -115,7 +117,7 @@ export default function MapScreen() {
         <KakaoMap
           initialCenter={ULSAN_CENTER}
           initialLevel={INITIAL_LEVEL}
-          markers={markers.data ?? []}
+          markers={showMarkers ? markers.data ?? [] : NO_MARKERS}
           priceLabel={priceLabel}
           focus={focus}
           myLocation={myLocation}
@@ -149,11 +151,7 @@ export default function MapScreen() {
           ))}
           {filterLabels.length ? <Chip label="초기화" onPress={() => setFilters({})} /> : null}
           {mapUsable ? (
-            <Chip
-              label="💰 가격"
-              active={priceLabel !== 'none'}
-              onPress={() => useAppStore.getState().setPriceLabel(priceLabel === 'none' ? 'price' : 'none')}
-            />
+            <Chip label={showMarkers ? '🏠 단지 표시 켜짐' : '🏠 단지 표시 꺼짐'} active={showMarkers} onPress={() => setShowMarkers((v) => !v)} />
           ) : null}
           {commute.routes.length && mapUsable ? <Chip label="🚌 통근버스" active={showBus} onPress={() => setShowBus((v) => !v)} /> : null}
         </ScrollView>
@@ -325,3 +323,5 @@ const styles = StyleSheet.create({
   fabs: { position: 'absolute', right: space.lg, bottom: 84, gap: space.sm },
   fab: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, elevation: 3 },
 });
+
+const NO_MARKERS: never[] = [];
