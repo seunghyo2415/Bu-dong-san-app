@@ -166,11 +166,15 @@ export async function geocodeOfficetels(ctx: JobContext) {
     }
   });
   if (out.length) await ctx.db.rpc('set_complex_locations_by_id', { rows: out });
-  ctx.log(`오피스텔 좌표 ${out.filter((x) => x.lat).length}/${todo.length}`);
+  ctx.log(`새 단지 좌표 ${out.filter((x) => x.lat).length}/${todo.length}`);
 }
 
 /** 마무리: 실패했던 매칭 다시 시도 + 요약 갱신 */
 export async function finish(ctx: JobContext) {
+  // K-apt 목록에 없는 아파트는 실거래 기록으로 단지를 만들고 위치를 찾음
+  const a = await ctx.db.rpc<{ new: number; linked: number }>('apt_from_unmatched', { max_groups: 300 });
+  if (a?.new) ctx.log(`실거래로 새 아파트 ${a.new}곳`);
+  await geocodeOfficetels(ctx);
   const r = await ctx.db.rpc<{ rematched: number }>('rematch_unmatched');
   await ctx.db.rpc('refresh_summaries');
   ctx.log(`다시 매칭 ${r?.rematched ?? 0}건, 요약 갱신 완료`);
