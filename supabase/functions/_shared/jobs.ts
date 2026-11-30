@@ -86,12 +86,18 @@ export async function syncComplexes(ctx: JobContext, sigungus = ULSAN_SIGUNGU, r
 }
 
 /** 건축물대장 총괄표제부·표제부 (단지 필지 기준) */
-export async function syncBuildings(ctx: JobContext, range: { offset?: number; limit?: number } = {}) {
+export async function syncBuildings(ctx: JobContext, range: { offset?: number; limit?: number; missing?: boolean } = {}) {
   return tracked(ctx, 'buildings', range, async () => {
-    const parcels = await ctx.db.select<{ pnu: string }>('complex_parcels', 'select=pnu');
-    const all = [...new Set(parcels.map((p) => p.pnu))].sort();
-    // 실행 시간 제한 때문에 나눠서 (offset·limit 없으면 전체)
-    const pnus = all.slice(range.offset ?? 0, range.limit ? (range.offset ?? 0) + range.limit : undefined);
+    let pnus: string[];
+    if (range.missing) {
+      // 아직 건축물대장이 없는 필지만 (최근 7일 안에 시도해서 0건이었던 곳은 제외)
+      pnus = (await ctx.db.rpc<string[]>('parcels_missing_buildings', { max_rows: range.limit ?? 25 })) ?? [];
+    } else {
+      const parcels = await ctx.db.select<{ pnu: string }>('complex_parcels', 'select=pnu');
+      const all = [...new Set(parcels.map((p) => p.pnu))].sort();
+      // 실행 시간 제한 때문에 나눠서 (offset·limit 없으면 전체)
+      pnus = all.slice(range.offset ?? 0, range.limit ? (range.offset ?? 0) + range.limit : undefined);
+    }
     let rowsOk = 0;
     await pool(pnus, 1, async (pnu) => {
       try {
@@ -100,6 +106,7 @@ export async function syncBuildings(ctx: JobContext, range: { offset?: number; l
         const title = compact((await ctx.pd.buildings('title', params)).map((it) => buildingRow(it, 'title')));
         const rows = [...recap, ...title];
         if (rows.length) await ctx.db.rpcBatched('ingest_buildings', rows, 200);
+        await ctx.db.rpc('log_building_fetch', { p_pnu: pnu, p_found: rows.length });
         rowsOk += rows.length;
       } catch (e) {
         ctx.log(`  건축물대장 ${pnu}: ${e}`);
@@ -175,6 +182,7 @@ export async function finish(ctx: JobContext) {
   const a = await ctx.db.rpc<{ new: number; linked: number }>('apt_from_unmatched', { max_groups: 300 });
   if (a?.new) ctx.log(`실거래로 새 아파트 ${a.new}곳`);
   await geocodeOfficetels(ctx);
+  await ctx.db.rpc('backfill_from_buildings');
   const r = await ctx.db.rpc<{ rematched: number }>('rematch_unmatched');
   await ctx.db.rpc('refresh_summaries');
   ctx.log(`다시 매칭 ${r?.rematched ?? 0}건, 요약 갱신 완료`);

@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   };
   try {
     if (job === 'complexes') await syncComplexes(ctx, sigungus, { offset: Number(body.offset) || 0, limit: Number(body.limit) || undefined });
-    else if (job === 'buildings') await syncBuildings(ctx, { offset: Number(body.offset) || 0, limit: Number(body.limit) || undefined });
+    else if (job === 'buildings') await syncBuildings(ctx, { offset: Number(body.offset) || 0, limit: Number(body.limit) || undefined, missing: !!body.missing });
     else if (job === 'officetel') await syncOfficetels(ctx, months, sigungus);
     else if (job === 'geocodeOfficetels') await geocodeOfficetels(ctx);
     else if (job === 'daily') {

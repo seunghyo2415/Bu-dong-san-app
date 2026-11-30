@@ -56,3 +56,48 @@ $$;
 
 revoke all on function public.apt_from_unmatched(int) from public, anon, authenticated;
 grant execute on function public.apt_from_unmatched(int) to service_role;
+
+-- 건축물대장을 아직 안 받은(또는 실패한) 필지 — 최근 시도한 건 빼고
+create table if not exists public.building_fetch_log (pnu text primary key, tried_at timestamptz not null default now(), found int);
+create or replace function public.parcels_missing_buildings(max_rows int default 25) returns setof text
+language sql stable as $$
+  select distinct cp.pnu from public.complex_parcels cp
+  where not exists (select 1 from public.buildings b where b.pnu = cp.pnu)
+    and not exists (select 1 from public.building_fetch_log l where l.pnu = cp.pnu and l.tried_at > now() - interval '7 days')
+  order by 1 limit max_rows
+$$;
+revoke all on function public.parcels_missing_buildings(int) from public, anon, authenticated;
+grant execute on function public.parcels_missing_buildings(int) to service_role;
+revoke all on table public.building_fetch_log from anon, authenticated;
+create or replace function public.log_building_fetch(p_pnu text, p_found int) returns void
+language sql as $$
+  insert into public.building_fetch_log (pnu, found) values (p_pnu, p_found)
+  on conflict (pnu) do update set tried_at = now(), found = excluded.found
+$$;
+revoke all on function public.log_building_fetch(text, int) from public, anon, authenticated;
+grant execute on function public.log_building_fetch(text, int) to service_role;
+
+-- K-apt 정보가 없는 단지(실거래로 만든 아파트·오피스텔): 세대수·최고층·동 수·사용승인일을 건축물대장으로 채움
+create or replace function public.backfill_from_buildings() returns jsonb
+language sql as $$
+  with agg as (
+    select complex_id,
+           coalesce(max(households) filter (where kind = 'recap'), sum(households) filter (where kind = 'title')) hh,
+           max(ground_floors) filter (where kind = 'title') top_floor,
+           count(*) filter (where kind = 'title') dongs,
+           min(approved_date) approved
+    from public.buildings where complex_id is not null group by complex_id
+  ), u as (
+    update public.complexes c set
+      households = coalesce(c.households, nullif(a.hh, 0)),
+      top_floor = coalesce(c.top_floor, nullif(a.top_floor, 0)),
+      dong_count = coalesce(c.dong_count, nullif(a.dongs, 0)),
+      approved_date = coalesce(a.approved, c.approved_date),
+      updated_at = now()
+    from agg a where a.complex_id = c.id and c.kapt_code is null
+    returning 1
+  )
+  select jsonb_build_object('updated', (select count(*) from u))
+$$;
+revoke all on function public.backfill_from_buildings() from public, anon, authenticated;
+grant execute on function public.backfill_from_buildings() to service_role;
