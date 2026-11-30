@@ -19,6 +19,7 @@ import { editedLabel, useCommute } from '@/stores/commute';
 import { radius, space, usePalette } from '@/theme/colors';
 
 const INITIAL_LEVEL = 9;
+const PRICE_LABEL_TEXT = { price: '가격', pyeong: '평당가', none: '이름만' } as const;
 
 export default function MapScreen() {
   const c = usePalette();
@@ -26,6 +27,8 @@ export default function MapScreen() {
   const {
     filters,
     setFilters,
+    priceLabel,
+    cyclePriceLabel,
     viewMode,
     setViewMode,
     pendingFocus,
@@ -114,7 +117,7 @@ export default function MapScreen() {
           initialCenter={ULSAN_CENTER}
           initialLevel={INITIAL_LEVEL}
           markers={showMarkers ? markers.data ?? [] : NO_MARKERS}
-          priceLabel="price"
+          priceLabel={priceLabel}
           focus={focus}
           myLocation={myLocation}
           busLayer={busLayer}
@@ -250,6 +253,12 @@ export default function MapScreen() {
       </View>
       {showMap ? (
         <View style={styles.fabs}>
+          <Pressable
+            onPress={cyclePriceLabel}
+            style={[styles.fab, { backgroundColor: c.card, borderColor: c.border }]}
+            accessibilityLabel={`마커 표시: ${PRICE_LABEL_TEXT[priceLabel]}`}>
+            <Text style={{ color: c.text, fontWeight: '700', fontSize: 12 }}>{PRICE_LABEL_TEXT[priceLabel]}</Text>
+          </Pressable>
           <Pressable
             onPress={goToMyLocation}
             style={[styles.fab, { backgroundColor: c.card, borderColor: c.border }]}
