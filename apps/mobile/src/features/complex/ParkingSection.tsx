@@ -58,7 +58,7 @@ export function ParkingSection({ d }: { d: ComplexDetail }) {
         <SectionTitle title="주차 정보" />
         <Card>
           <Text style={{ color: c.textSub, lineHeight: 21 }}>
-            이 단지는 공공데이터에 주차대수가 없어요. (소규모 단지는 공동주택관리정보시스템 의무 공개 대상이 아닐 수 있어요)
+            아직 이 단지의 주차대수를 찾지 못했어요. 건축물대장·공동주택관리정보(K-apt)에 기록이 없거나, 아직 수집 전일 수 있어요. 수집은 매일 이어져요.
           </Text>
         </Card>
       </View>
