@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useState } from 'react';
 
 import { Chip } from '@/components/ui';
+import { RangeSlider } from '@/components/RangeSlider';
 import type { ComplexFilters } from '@/data';
 import { radius, space, usePalette } from '@/theme/colors';
 
@@ -71,16 +72,18 @@ type Range = {
   toStore: (v: number) => number;
   fromStore: (v: number) => number;
   decimals?: boolean;
+  /** 슬라이더 (화면 단위) */
+  slider: { min: number; max: number; step: number; ticks: string[] };
 };
 const PY = 3.305785;
 const RANGES: Record<string, Range> = {
-  price: { title: '가격', min: 'priceMin', max: 'priceMax', unit: '억', toStore: (v) => Math.round(v * 10000), fromStore: (v) => v / 10000, decimals: true },
-  area: { title: '평형', min: 'areaMin', max: 'areaMax', unit: '평', toStore: (v) => Math.round(v * PY * 10) / 10, fromStore: (v) => Math.round((v / PY) * 10) / 10, decimals: true },
-  built: { title: '입주', min: 'builtAfter', max: 'builtBefore', unit: '년', toStore: (v) => v, fromStore: (v) => v },
-  households: { title: '세대수', min: 'householdsMin', max: 'householdsMax', unit: '세대', toStore: (v) => v, fromStore: (v) => v },
-  parking: { title: '세대당 주차', min: 'parkingMin', max: 'parkingMax', unit: '대', toStore: (v) => v, fromStore: (v) => v, decimals: true },
-  parkingTotal: { title: '총 주차', min: 'parkingTotalMin', max: 'parkingTotalMax', unit: '대', toStore: (v) => v, fromStore: (v) => v },
-  sales1y: { title: '1년 거래', min: 'sales1yMin', max: 'sales1yMax', unit: '건', toStore: (v) => v, fromStore: (v) => v },
+  price: { title: '가격', min: 'priceMin', max: 'priceMax', unit: '억', toStore: (v) => Math.round(v * 10000), fromStore: (v) => v / 10000, decimals: true, slider: { min: 0, max: 10, step: 0.1, ticks: ['0', '2억', '4억', '6억', '8억', '최대'] } },
+  area: { title: '평형', min: 'areaMin', max: 'areaMax', unit: '평', toStore: (v) => Math.round(v * PY * 10) / 10, fromStore: (v) => Math.round((v / PY) * 10) / 10, decimals: true, slider: { min: 0, max: 50, step: 1, ticks: ['0', '10평', '20평', '30평', '40평', '최대'] } },
+  built: { title: '입주', min: 'builtAfter', max: 'builtBefore', unit: '년', toStore: (v) => v, fromStore: (v) => v, slider: { min: 1980, max: 2026, step: 1, ticks: ['1980', '1990', '2000', '2010', '2020', '최신'] } },
+  households: { title: '세대수', min: 'householdsMin', max: 'householdsMax', unit: '세대', toStore: (v) => v, fromStore: (v) => v, slider: { min: 0, max: 3000, step: 50, ticks: ['0', '1000', '2000', '최대'] } },
+  parking: { title: '세대당 주차', min: 'parkingMin', max: 'parkingMax', unit: '대', toStore: (v) => v, fromStore: (v) => v, decimals: true, slider: { min: 0, max: 2, step: 0.05, ticks: ['0', '0.5', '1.0', '1.5', '최대'] } },
+  parkingTotal: { title: '총 주차', min: 'parkingTotalMin', max: 'parkingTotalMax', unit: '대', toStore: (v) => v, fromStore: (v) => v, slider: { min: 0, max: 3000, step: 50, ticks: ['0', '1000', '2000', '최대'] } },
+  sales1y: { title: '1년 거래', min: 'sales1yMin', max: 'sales1yMax', unit: '건', toStore: (v) => v, fromStore: (v) => v, slider: { min: 0, max: 100, step: 1, ticks: ['0', '25', '50', '75', '최대'] } },
 };
 
 function rangeLabel(f: ComplexFilters, r: Range) {
@@ -156,8 +159,32 @@ export function FilterSheet({
       return v == null ? '' : String(range!.fromStore(v));
     };
     return (
-      <View style={{ marginBottom: space.lg }}>
-        <Text style={[styles.title, { color: c.text }]}>{title}</Text>
+      <View style={{ marginBottom: space.lg, paddingBottom: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <Text style={[styles.title, { color: c.text }]}>{title}</Text>
+          <Text style={{ color: c.primary, fontWeight: '700', fontSize: 14 }}>
+            {selected && selected.label !== '전체' ? selected.label : range ? rangeLabel(draft, range)?.replace(range.title + ' ', '') ?? '전체' : selected?.label ?? '전체'}
+          </Text>
+        </View>
+        {range ? (
+          <View style={{ marginBottom: space.sm }}>
+            <RangeSlider
+              min={range.slider.min}
+              max={range.slider.max}
+              step={range.slider.step}
+              low={draft[range.min] != null ? range.fromStore(draft[range.min] as number) : undefined}
+              high={draft[range.max] != null ? range.fromStore(draft[range.max] as number) : undefined}
+              ticks={range.slider.ticks}
+              onChange={(lo, hi) => {
+                const next: ComplexFilters = { ...draft };
+                clearKeys.forEach((k) => delete next[k]);
+                if (lo != null) (next as Record<string, number>)[range.min] = range.toStore(lo);
+                if (hi != null) (next as Record<string, number>)[range.max] = range.toStore(hi);
+                setDraft(next);
+              }}
+            />
+          </View>
+        ) : null}
         <View style={styles.row}>
           {options.map((o) => (
             <Chip
