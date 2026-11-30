@@ -16,6 +16,7 @@ type AppState = {
 
   priceLabel: PriceLabel;
   cyclePriceLabel: () => void;
+  setPriceLabel: (l: PriceLabel) => void;
 
   viewMode: 'map' | 'list';
   setViewMode: (m: 'map' | 'list') => void;
@@ -63,6 +64,7 @@ export const useAppStore = create<AppState>()(
 
       priceLabel: 'price',
       cyclePriceLabel: () => set((s) => ({ priceLabel: NEXT_LABEL[s.priceLabel] })),
+      setPriceLabel: (priceLabel) => set({ priceLabel }),
 
       viewMode: 'map',
       setViewMode: (viewMode) => set({ viewMode }),

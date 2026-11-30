@@ -3,7 +3,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useState } from 'react';
 
 import { Chip } from '@/components/ui';
-import { RangeSlider } from '@/components/RangeSlider';
 import type { ComplexFilters } from '@/data';
 import { radius, space, usePalette } from '@/theme/colors';
 
@@ -167,22 +166,10 @@ export function FilterSheet({
           </Text>
         </View>
         {range ? (
-          <View style={{ marginBottom: space.sm }}>
-            <RangeSlider
-              min={range.slider.min}
-              max={range.slider.max}
-              step={range.slider.step}
-              low={draft[range.min] != null ? range.fromStore(draft[range.min] as number) : undefined}
-              high={draft[range.max] != null ? range.fromStore(draft[range.max] as number) : undefined}
-              ticks={range.slider.ticks}
-              onChange={(lo, hi) => {
-                const next: ComplexFilters = { ...draft };
-                clearKeys.forEach((k) => delete next[k]);
-                if (lo != null) (next as Record<string, number>)[range.min] = range.toStore(lo);
-                if (hi != null) (next as Record<string, number>)[range.max] = range.toStore(hi);
-                setDraft(next);
-              }}
-            />
+          <View style={[styles.rangeRow]}>
+            <RangeBox value={shown(range.min)} unit={range.unit} placeholder="최소" decimals={range.decimals} onChange={(t) => setRange(range.min, t)} />
+            <Text style={{ color: c.textSub, fontSize: 18 }}>~</Text>
+            <RangeBox value={shown(range.max)} unit={range.unit} placeholder="최대" decimals={range.decimals} onChange={(t) => setRange(range.max, t)} />
           </View>
         ) : null}
         <View style={styles.row}>
@@ -199,13 +186,6 @@ export function FilterSheet({
             />
           ))}
         </View>
-        {range ? (
-          <View style={[styles.rangeRow]}>
-            <RangeBox value={shown(range.min)} unit={range.unit} placeholder="최소" decimals={range.decimals} onChange={(t) => setRange(range.min, t)} />
-            <Text style={{ color: c.textSub, fontSize: 18 }}>~</Text>
-            <RangeBox value={shown(range.max)} unit={range.unit} placeholder="최대" decimals={range.decimals} onChange={(t) => setRange(range.max, t)} />
-          </View>
-        ) : null}
       </View>
     );
   };
@@ -277,7 +257,7 @@ function RangeBox({ value, unit, placeholder, decimals, onChange }: { value: str
 }
 
 const styles = StyleSheet.create({
-  rangeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
+  rangeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
   box: { flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { padding: space.lg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },

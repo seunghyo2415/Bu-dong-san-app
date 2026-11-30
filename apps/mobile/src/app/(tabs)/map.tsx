@@ -148,6 +148,13 @@ export default function MapScreen() {
             <Chip key={l} label={l} active onPress={() => setFilterOpen(true)} />
           ))}
           {filterLabels.length ? <Chip label="초기화" onPress={() => setFilters({})} /> : null}
+          {mapUsable ? (
+            <Chip
+              label="💰 가격"
+              active={priceLabel !== 'none'}
+              onPress={() => useAppStore.getState().setPriceLabel(priceLabel === 'none' ? 'price' : 'none')}
+            />
+          ) : null}
           {commute.routes.length && mapUsable ? <Chip label="🚌 통근버스" active={showBus} onPress={() => setShowBus((v) => !v)} /> : null}
         </ScrollView>
         <MockBadge style={{ marginTop: space.xs }} />
