@@ -40,7 +40,6 @@ export default function MapScreen() {
   const [mapError, setMapError] = useState<string | null>(KAKAO_JS_KEY ? null : 'no-key');
   const [filterOpen, setFilterOpen] = useState(false);
   const [myLocation, setMyLocation] = useState<LatLng | null>(null);
-  const [tapped, setTapped] = useState<LatLng | null>(null);
   const [focus, setFocus] = useState<{ location: LatLng; level: number } | null>(null);
   const params = useLocalSearchParams<{ bus?: string }>();
   const commute = useCommute();
@@ -51,7 +50,7 @@ export default function MapScreen() {
   const [busStop, setBusStop] = useState<string | null>(null);
   const [movingStop, setMovingStop] = useState<string | null>(null);
   const onMapPressed = (p: LatLng) => {
-    if (!movingStop) return setTapped(p);
+    if (!movingStop) return; // 빈 곳을 눌러도 아무것도 띄우지 않음
     const name = movingStop;
     Alert.alert('정류장 위치 옮기기', `「${name}」을(를) 누른 곳으로 옮길까요?`, [
       { text: '다시 고르기', style: 'cancel' },
@@ -124,7 +123,6 @@ export default function MapScreen() {
           busLayer={busLayer}
           onIdle={onIdle}
           onMarkerPress={(m) => {
-            setTapped(null);
             if (m.kind === 'complex') router.push(`/complex/${m.id}`);
             else focusMap(m.location, m.id.startsWith('sgg:') ? 7 : 5);
           }}
@@ -233,27 +231,13 @@ export default function MapScreen() {
               <Text style={{ color: c.textSub, fontWeight: '700' }}>취소</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={() => { setTapped(null); setMovingStop(busStop); }} style={{ backgroundColor: c.primary, borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: 12 }}>
+            <Pressable onPress={() => setMovingStop(busStop)} style={{ backgroundColor: c.primary, borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: 12 }}>
               <Text style={{ color: '#fff', fontWeight: '800' }}>위치 옮기기</Text>
             </Pressable>
           )}
         </View>
       ) : null}
 
-      {/* 지도 빈 곳을 눌렀을 때: 그 위치 건물 정보 (4단계에서 건축물대장 연결) */}
-      {showMap && tapped && !busStop && !movingStop ? (
-        <View style={[styles.tapCard, { backgroundColor: c.card, borderColor: c.border, bottom: 84 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: c.text, fontWeight: '700', fontSize: 15 }}>이 위치의 건물 정보</Text>
-            <Text style={{ color: c.textSub, fontSize: 13, marginTop: 2 }}>
-              {tapped.lat.toFixed(5)}, {tapped.lng.toFixed(5)} · 건축물대장 조회는 4단계에서 연결돼요
-            </Text>
-          </View>
-          <Pressable onPress={() => setTapped(null)} accessibilityLabel="닫기" hitSlop={12}>
-            <Ionicons name="close" size={22} color={c.textSub} />
-          </Pressable>
-        </View>
-      ) : null}
 
       {/* 하단 버튼 (한 손 조작) */}
       <View style={styles.bottomBar} pointerEvents="box-none">
