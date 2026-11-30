@@ -1,6 +1,6 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Chip } from '@/components/ui';
 import type { ComplexFilters } from '@/data';
@@ -61,6 +61,36 @@ const PARKING: Option<Pick<ComplexFilters, 'parkingMin'>>[] = [
   { label: '1.5대↑ (여유)', value: { parkingMin: 1.5 } },
 ];
 
+/** 직접 입력 칸: 화면 단위(억·평·년…) ↔ 저장 단위(만원·㎡…) */
+type Range = {
+  title: string;
+  min: keyof ComplexFilters;
+  max: keyof ComplexFilters;
+  unit: string;
+  /** 화면 숫자 → 저장 숫자 */
+  toStore: (v: number) => number;
+  fromStore: (v: number) => number;
+  decimals?: boolean;
+};
+const PY = 3.305785;
+const RANGES: Record<string, Range> = {
+  price: { title: '가격', min: 'priceMin', max: 'priceMax', unit: '억', toStore: (v) => Math.round(v * 10000), fromStore: (v) => v / 10000, decimals: true },
+  area: { title: '평형', min: 'areaMin', max: 'areaMax', unit: '평', toStore: (v) => Math.round(v * PY * 10) / 10, fromStore: (v) => Math.round((v / PY) * 10) / 10, decimals: true },
+  built: { title: '입주', min: 'builtAfter', max: 'builtBefore', unit: '년', toStore: (v) => v, fromStore: (v) => v },
+  households: { title: '세대수', min: 'householdsMin', max: 'householdsMax', unit: '세대', toStore: (v) => v, fromStore: (v) => v },
+  parking: { title: '세대당 주차', min: 'parkingMin', max: 'parkingMax', unit: '대', toStore: (v) => v, fromStore: (v) => v, decimals: true },
+  parkingTotal: { title: '총 주차', min: 'parkingTotalMin', max: 'parkingTotalMax', unit: '대', toStore: (v) => v, fromStore: (v) => v },
+  sales1y: { title: '1년 거래', min: 'sales1yMin', max: 'sales1yMax', unit: '건', toStore: (v) => v, fromStore: (v) => v },
+};
+
+function rangeLabel(f: ComplexFilters, r: Range) {
+  const a = f[r.min] as number | undefined;
+  const b = f[r.max] as number | undefined;
+  if (a == null && b == null) return null;
+  const fmt = (v?: number) => (v == null ? '' : `${r.fromStore(v)}${r.unit}`);
+  return `${r.title} ${fmt(a)}~${fmt(b)}`;
+}
+
 const same = (a: Record<string, unknown>, b: Record<string, unknown>) => {
   const ka = Object.keys(a);
   return ka.length === Object.keys(b).length && ka.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
@@ -79,10 +109,17 @@ function pick<T extends object>(filters: ComplexFilters, options: Option<T>[]) {
 /** 필터 요약 문구 (지도 상단 칩에 표시) */
 export function describeFilters(f: ComplexFilters): string[] {
   const out: string[] = [];
-  for (const group of [KIND, PRICE, AREA, BUILT, HOUSEHOLDS, PARKING, PARKING_TOTAL, SALES_1Y] as Option<object>[][]) {
+  const groups: [Option<object>[], Range | null][] = [
+    [KIND, null], [PRICE, RANGES.price], [AREA, RANGES.area], [BUILT, RANGES.built], [HOUSEHOLDS, RANGES.households],
+    [PARKING, RANGES.parking], [PARKING_TOTAL, RANGES.parkingTotal], [SALES_1Y, RANGES.sales1y],
+  ];
+  for (const [group, r] of groups) {
     const o = pick(f, group);
     if (o && o.label !== '전체') out.push(o.label);
-    else if (!o) out.push('사용자 지정');
+    else if (!o) {
+      const l = r && rangeLabel(f, r);
+      if (l) out.push(l);
+    }
   }
   return out;
 }
@@ -102,8 +139,22 @@ export function FilterSheet({
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState<ComplexFilters>(value);
 
-  const section = <T extends object>(title: string, options: Option<T>[], clearKeys: (keyof ComplexFilters)[]) => {
+  const section = <T extends object>(title: string, options: Option<T>[], clearKeys: (keyof ComplexFilters)[], range?: Range) => {
     const selected = pick(draft, options);
+    const setRange = (key: keyof ComplexFilters, text: string) => {
+      const next: ComplexFilters = { ...draft };
+      // 직접 입력하면 같은 그룹의 다른 키(예: 20년 넘음의 builtBefore)는 범위 칸 두 개만 남김
+      clearKeys.filter((k) => k !== range!.min && k !== range!.max).forEach((k) => delete next[k]);
+      const t = text.replace(/[^0-9.]/g, '');
+      const n = Number(t);
+      if (t === '' || !Number.isFinite(n)) delete next[key];
+      else (next as Record<string, number>)[key] = range!.toStore(n);
+      setDraft(next);
+    };
+    const shown = (key: keyof ComplexFilters) => {
+      const v = draft[key] as number | undefined;
+      return v == null ? '' : String(range!.fromStore(v));
+    };
     return (
       <View style={{ marginBottom: space.lg }}>
         <Text style={[styles.title, { color: c.text }]}>{title}</Text>
@@ -121,6 +172,13 @@ export function FilterSheet({
             />
           ))}
         </View>
+        {range ? (
+          <View style={[styles.rangeRow]}>
+            <RangeBox value={shown(range.min)} unit={range.unit} placeholder="최소" decimals={range.decimals} onChange={(t) => setRange(range.min, t)} />
+            <Text style={{ color: c.textSub, fontSize: 18 }}>~</Text>
+            <RangeBox value={shown(range.max)} unit={range.unit} placeholder="최대" decimals={range.decimals} onChange={(t) => setRange(range.max, t)} />
+          </View>
+        ) : null}
       </View>
     );
   };
@@ -128,17 +186,18 @@ export function FilterSheet({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} onShow={() => setDraft(value)}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="필터 닫기" />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.sheet, { backgroundColor: c.card, paddingBottom: insets.bottom + space.lg }]}>
         <Text style={[styles.header, { color: c.text }]}>필터</Text>
-        <ScrollView style={{ maxHeight: 520 }}>
+        <ScrollView style={{ maxHeight: 520 }} keyboardShouldPersistTaps="handled">
           {section('종류', KIND, ['houseTypes'])}
-          {section('매매가 (최근 실거래)', PRICE, ['priceMin', 'priceMax'])}
-          {section('평형 (전용면적)', AREA, ['areaMin', 'areaMax'])}
-          {section('연식 (입주)', BUILT, ['builtAfter', 'builtBefore'])}
-          {section('세대수', HOUSEHOLDS, ['householdsMin'])}
-          {section('세대당 주차대수', PARKING, ['parkingMin'])}
-          {section('총 주차대수', PARKING_TOTAL, ['parkingTotalMin'])}
-          {section('최근 1년 매매 건수', SALES_1Y, ['sales1yMin'])}
+          {section('매매가 (최근 실거래, 억 단위 · 예: 2.5)', PRICE, ['priceMin', 'priceMax'], RANGES.price)}
+          {section('평형 (전용면적, 평)', AREA, ['areaMin', 'areaMax'], RANGES.area)}
+          {section('연식 (입주 연도)', BUILT, ['builtAfter', 'builtBefore'], RANGES.built)}
+          {section('세대수', HOUSEHOLDS, ['householdsMin', 'householdsMax'], RANGES.households)}
+          {section('세대당 주차대수', PARKING, ['parkingMin', 'parkingMax'], RANGES.parking)}
+          {section('총 주차대수', PARKING_TOTAL, ['parkingTotalMin', 'parkingTotalMax'], RANGES.parkingTotal)}
+          {section('최근 1년 매매 건수', SALES_1Y, ['sales1yMin', 'sales1yMax'], RANGES.sales1y)}
           <Text style={{ color: c.textSub, fontSize: 13, marginBottom: space.md }}>
             여러 조건을 함께 고르면 모두 만족하는 단지만 보여요. 오피스텔은 세대수·주차 정보가 없는 곳이 많아, 그 조건을 고르면 빠질 수 있어요.
           </Text>
@@ -158,11 +217,41 @@ export function FilterSheet({
           </Pressable>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
+/** 숫자 입력칸 (입력 중인 글자는 그대로 두고, 바깥 값이 바뀌면 맞춤) */
+function RangeBox({ value, unit, placeholder, decimals, onChange }: { value: string; unit: string; placeholder: string; decimals?: boolean; onChange: (t: string) => void }) {
+  const c = usePalette();
+  const [text, setText] = useState(value);
+  useEffect(() => {
+    if (Number(text) !== Number(value) || (value === '' && text !== '')) setText(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <View style={[styles.box, { borderColor: c.border, backgroundColor: c.bg }]}>
+      <TextInput
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          onChange(t);
+        }}
+        placeholder={placeholder}
+        placeholderTextColor={c.textSub}
+        keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
+        style={{ flex: 1, color: c.text, fontSize: 16, paddingVertical: 8 }}
+        accessibilityLabel={`${placeholder} ${unit}`}
+      />
+      <Text style={{ color: c.textSub, fontSize: 14 }}>{unit}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  rangeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
+  box: { flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { padding: space.lg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
   header: { fontSize: 20, fontWeight: '800', marginBottom: space.lg },

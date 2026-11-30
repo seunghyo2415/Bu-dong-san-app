@@ -35,6 +35,10 @@ export function matchesFilters(c: ComplexSummary, f: ComplexFilters): boolean {
   if (f.builtBefore != null && Number(c.approvedDate.slice(0, 4)) > f.builtBefore) return false;
   if (f.parkingTotalMin != null && (c.parkingTotal ?? 0) < f.parkingTotalMin) return false;
   if (f.sales1yMin != null && (c.sales1y ?? 0) < f.sales1yMin) return false;
+  if (f.sales1yMax != null && (c.sales1y ?? 0) > f.sales1yMax) return false;
+  if (f.householdsMax != null && c.households > f.householdsMax) return false;
+  if (f.parkingMax != null && (p == null || p > f.parkingMax)) return false;
+  if (f.parkingTotalMax != null && (c.parkingTotal == null || c.parkingTotal > f.parkingTotalMax)) return false;
   return true;
 }
 

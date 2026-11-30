@@ -48,6 +48,10 @@ export type ComplexFilters = {
   areaMax?: number;
   builtAfter?: number; // 사용승인 연도
   householdsMin?: number;
+  householdsMax?: number;
+  parkingMax?: number;
+  parkingTotalMax?: number;
+  sales1yMax?: number;
   parkingMin?: number; // 세대당
 };
 
