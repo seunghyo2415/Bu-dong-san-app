@@ -51,8 +51,10 @@ export function buildKakaoMapHtml(opts: {
   .rg .s { display: block; font-size: 11px; opacity: .85; }
   .dark .rg { background: rgba(241,243,245,.92); color: #15171A; }
   .bs { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); cursor: pointer; }
-  .bt { background: #fff; color: #15171A; border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.25);
-        white-space: pre-line; max-width: 240px; max-height: 45vh; overflow-y: auto; transform: translateY(-14px); }
+  /* 카카오 오버레이 틀은 폭이 0이라 폭을 직접 지정해야 글자가 한 글자씩 줄바꿈되지 않는다 */
+  .bt { background: #fff; color: #15171A; border-radius: 10px; padding: 9px 12px; font-size: 14px; line-height: 1.5; box-shadow: 0 2px 10px rgba(0,0,0,.3);
+        white-space: pre-line; word-break: keep-all; box-sizing: border-box; width: max-content; min-width: 170px; max-width: min(260px, 72vw);
+        max-height: 45vh; overflow-y: auto; transform: translateY(-14px); }
   .me { width: 16px; height: 16px; border-radius: 50%; background: #1F6FEB; border: 3px solid #fff;
         box-shadow: 0 0 0 6px rgba(31,111,235,.25); }
 </style>
@@ -180,9 +182,9 @@ export function buildKakaoMapHtml(opts: {
           var hits = busSelect(st.name);
           var t = document.createElement('div'); t.className = 'bt';
           var h = document.createElement('div'); h.style.fontWeight = '800'; h.textContent = st.name; t.appendChild(h);
-          if (st.note) { var nt = document.createElement('div'); nt.style.cssText = 'font-size:11px;color:#1F6FEB;margin-top:2px'; nt.textContent = st.note; t.appendChild(nt); }
+          if (st.note) { var nt = document.createElement('div'); nt.style.cssText = 'font-size:12px;color:#1F6FEB;margin-top:2px'; nt.textContent = st.note; t.appendChild(nt); }
           hits.forEach(function (x) {
-            var row = document.createElement('div'); row.style.marginTop = '6px';
+            var row = document.createElement('div'); row.style.cssText = 'margin-top:8px;font-size:13px;padding-top:7px;border-top:1px solid #E5E8EB';
             var dot = document.createElement('span');
             dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle;background:' + x.color;
             row.appendChild(dot); row.appendChild(document.createTextNode(x.info));

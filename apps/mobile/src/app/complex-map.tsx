@@ -143,7 +143,7 @@ export default function ComplexMapScreen() {
                 <Text style={{ color: c.text, fontWeight: '800', fontSize: 15 }}>{busStop}</Text>
                 <Text style={{ color: c.textSub, fontSize: 13, marginTop: 2 }}>
                   {editedLabel(commute.stops[busStop!]) ??
-                    (commute.stops[busStop!]?.status === 'estimated' ? '앞뒤 정류장으로 추정한 위치' : commute.stops[busStop!]?.placeName ?? '자동으로 찾은 위치')}
+                    (commute.stops[busStop!]?.status === 'estimated' ? '앞뒤 정류장으로 추정한 위치' : placeNote(busStop!, commute.stops[busStop!]?.placeName))}
                 </Text>
               </>
             )}
@@ -230,3 +230,8 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 });
+
+/** 찾은 장소 이름이 정류장 이름과 같으면 되풀이하지 않는다 */
+function placeNote(stop: string, place?: string | null) {
+  return !place || place.replace(/\s/g, '') === stop.replace(/\s/g, '') ? '자동으로 찾은 위치' : place;
+}
