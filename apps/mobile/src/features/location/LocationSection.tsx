@@ -52,7 +52,25 @@ export function LocationSection({ d }: { d: ComplexDetail }) {
       <SectionTitle title="위치 · 주변" />
 
       <Card style={{ padding: 0, overflow: 'hidden' }}>
-        <KakaoView location={loc} name={d.name} mode="minimap" style={{ height: 180 }} />
+        <View>
+          <KakaoView location={loc} name={d.name} mode="minimap" style={{ height: 180 }} />
+          {/* 지도를 누르면 전체화면 지도 (작은 지도 위에 투명 버튼을 덮어 터치를 받음) */}
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/complex-map',
+                params: { id: d.id, lat: String(loc.lat), lng: String(loc.lng), name: d.name, ...(d.recentPrice ? { price: String(d.recentPrice.value) } : {}) },
+              })
+            }
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            accessibilityRole="button"
+            accessibilityLabel="지도 전체화면으로 보기">
+            <View style={{ position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 }}>
+              <Ionicons name="expand" size={14} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>크게 보기</Text>
+            </View>
+          </Pressable>
+        </View>
         <View style={{ flexDirection: 'row' }}>
           <Pressable
             onPress={() => router.push({ pathname: '/roadview', params: { lat: String(loc.lat), lng: String(loc.lng), name: d.name } })}

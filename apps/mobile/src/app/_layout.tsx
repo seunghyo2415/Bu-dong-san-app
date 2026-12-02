@@ -64,6 +64,7 @@ export default function RootLayout() {
             <Stack.Screen name="share/receive" options={{ title: '공유받은 매물' }} />
             <Stack.Screen name="listing/[id]" options={{ title: '저장한 매물' }} />
             <Stack.Screen name="roadview" options={{ title: '로드뷰' }} />
+            <Stack.Screen name="complex-map" options={{ headerShown: false }} />
             <Stack.Screen name="commute" options={{ title: '통근버스 노선' }} />
             <Stack.Screen name="workplaces" options={{ title: '내 직장' }} />
             <Stack.Screen name="calculators" options={{ title: '계산기' }} />
