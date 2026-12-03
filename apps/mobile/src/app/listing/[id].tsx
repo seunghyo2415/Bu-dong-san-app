@@ -3,9 +3,10 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
-import { Card, EmptyState, Row } from '@/components/ui';
+import { formatManwon } from '@ulsan/shared';
+import { Card, Chip, EmptyState, Row } from '@/components/ui';
 import { Checklist } from '@/features/listings/Checklist';
-import { DEAL_LABEL, listingPriceText } from '@/features/listings/format';
+import { DEAL_LABEL, listingPriceText, priceLooksWrong } from '@/features/listings/format';
 import { useListings } from '@/stores/listings';
 import { radius, space, usePalette } from '@/theme/colors';
 
@@ -15,9 +16,15 @@ export default function ListingScreen() {
   const listing = useListings((s) => s.listings.find((l) => l.id === id));
   const update = useListings((s) => s.update);
   const [memo, setMemo] = useState(listing?.memo ?? '');
+  const [priceText, setPriceText] = useState(listing?.price != null ? String(listing.price) : '');
+  const [rentText, setRentText] = useState(listing?.monthlyRent != null ? String(listing.monthlyRent) : '');
 
   useEffect(() => {
-    if (listing) setMemo(listing.memo);
+    if (listing) {
+      setMemo(listing.memo);
+      setPriceText(listing.price != null ? String(listing.price) : '');
+      setRentText(listing.monthlyRent != null ? String(listing.monthlyRent) : '');
+    }
   }, [listing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!listing) {
@@ -39,6 +46,44 @@ export default function ListingScreen() {
         <Row label="저장일" value={new Date(listing.createdAt).toLocaleString('ko-KR')} />
         <Row label="정보 출처" value={listing.parseStatus === 'preview' ? '공유 글 + 링크 미리보기' : listing.parseStatus === 'text' ? '공유 글' : '직접 입력'} />
         {listing.title ? <Text style={{ color: c.textSub, fontSize: 13, marginTop: space.sm }}>{listing.title}</Text> : null}
+      </Card>
+
+      <Card>
+        <Text style={{ color: c.text, fontSize: 16, fontWeight: '800' }}>가격 수정</Text>
+        {priceLooksWrong(listing) ? (
+          <Text style={{ color: c.warn, fontSize: 13, fontWeight: '700', marginTop: 4 }}>⚠️ 금액이 너무 작아요. 공유 글에서 잘못 읽었을 수 있어요. 아래에서 고쳐 주세요.</Text>
+        ) : null}
+        <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.sm }}>
+          {(['sale', 'jeonse', 'monthly'] as const).map((t) => (
+            <Chip key={t} label={DEAL_LABEL[t]} active={listing.dealType === t} onPress={() => update(listing.id, { dealType: t })} />
+          ))}
+        </View>
+        <Text style={{ color: c.textSub, fontSize: 13, marginTop: space.md }}>{listing.dealType === 'sale' || !listing.dealType ? '매매가' : '보증금'} (만원 단위)</Text>
+        <TextInput
+          value={priceText}
+          onChangeText={(t) => setPriceText(t.replace(/[^\d]/g, ''))}
+          onBlur={() => update(listing.id, { price: priceText ? Number(priceText) : null })}
+          keyboardType="number-pad"
+          placeholder="예) 32000 = 3억 2,000만"
+          placeholderTextColor={c.textSub}
+          style={{ color: c.text, fontSize: 18, borderWidth: 1, borderColor: c.border, borderRadius: radius.md, padding: space.md, marginTop: 4 }}
+        />
+        <Text style={{ color: c.textSub, fontSize: 13, marginTop: 4 }}>{priceText ? `→ ${formatManwon(Number(priceText))}` : '숫자만 넣으면 돼요'}</Text>
+        {listing.dealType === 'monthly' ? (
+          <>
+            <Text style={{ color: c.textSub, fontSize: 13, marginTop: space.md }}>월세 (만원)</Text>
+            <TextInput
+              value={rentText}
+              onChangeText={(t) => setRentText(t.replace(/[^\d]/g, ''))}
+              onBlur={() => update(listing.id, { monthlyRent: rentText ? Number(rentText) : null })}
+              keyboardType="number-pad"
+              placeholder="예) 50"
+              placeholderTextColor={c.textSub}
+              style={{ color: c.text, fontSize: 18, borderWidth: 1, borderColor: c.border, borderRadius: radius.md, padding: space.md, marginTop: 4 }}
+            />
+          </>
+        ) : null}
+        <Text style={{ color: c.textSub, fontSize: 12, marginTop: 6 }}>입력칸을 벗어나면 자동 저장돼요.</Text>
       </Card>
 
       <View style={{ flexDirection: 'row', gap: space.sm }}>

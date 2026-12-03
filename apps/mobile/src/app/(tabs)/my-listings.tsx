@@ -7,7 +7,7 @@ import { Alert, FlatList, Linking, Pressable, StyleSheet, Text, TextInput, View 
 import { Card, Chip, EmptyState } from '@/components/ui';
 import { RatedList } from '@/features/ratings/RatedList';
 import { useRatings } from '@/stores/ratings';
-import { DEAL_LABEL, listingPriceText } from '@/features/listings/format';
+import { DEAL_LABEL, listingPriceText, priceLooksWrong } from '@/features/listings/format';
 import { useListings } from '@/stores/listings';
 import { radius, space, usePalette } from '@/theme/colors';
 
@@ -64,6 +64,9 @@ function SharedListings() {
               {l.dealType ? `${DEAL_LABEL[l.dealType]} ` : ''}
               {listingPriceText(l)}
             </Text>
+            {priceLooksWrong(l) ? (
+              <Text style={{ color: c.warn, fontSize: 13, fontWeight: '700', marginTop: 2 }}>⚠️ 가격이 맞는지 확인해 주세요 (눌러서 수정)</Text>
+            ) : null}
             <Text style={{ color: c.textSub, fontSize: 13, marginTop: 2 }}>
               {[l.areaM2 && formatArea(l.areaM2), l.floor && `${l.floor}층`, new Date(l.createdAt).toLocaleDateString('ko-KR')].filter(Boolean).join(' · ')}
             </Text>

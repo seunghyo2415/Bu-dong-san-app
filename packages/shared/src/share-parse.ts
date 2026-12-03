@@ -68,13 +68,25 @@ function findDeal(text: string): Pick<ParsedShare, 'dealType' | 'price' | 'month
   for (const [kw, type] of [['전세', 'jeonse'], ['매매', 'sale'], ['매도', 'sale'], ['급매', 'sale']] as const) {
     const i = t.indexOf(kw);
     if (i >= 0) {
-      const price = parseKoreanPrice(t.slice(i + kw.length, i + kw.length + 20));
+      const price = plausiblePrice(t.slice(i + kw.length, i + kw.length + 20));
       if (price != null) return { dealType: type, price, monthlyRent: null };
     }
   }
   // 키워드 없이 "3억 2천" 만 있으면 매매로 추정하지 않고 가격만
-  const price = parseKoreanPrice(t);
+  const price = plausiblePrice(t);
   return { dealType: null, price, monthlyRent: null };
+}
+
+/** 매매·전세 금액으로 말이 되는 값만 (1,000만원 미만은 관리비·월세 등을 잘못 읽은 것으로 보고 버림) */
+const MIN_DEAL_PRICE = 1000;
+function plausiblePrice(s: string): number | null {
+  let v = parseKoreanPrice(s);
+  if (v == null) {
+    // 단위 없이 "17,000" · "32000" 만 적은 경우는 만원으로 본다 (면적·층 같은 숫자는 제외)
+    const m = s.match(/^[\s:·]*(\d{1,3}(?:,\d{3})+|\d{4,6})(?![\d.,/-])(?!\s*(?:평|㎡|m|층|세대|동|호|년|월|일|개))/);
+    if (m) v = Number(m[1].replace(/,/g, ''));
+  }
+  return v != null && v >= MIN_DEAL_PRICE ? v : null;
 }
 
 function findArea(text: string): Pick<ParsedShare, 'areaM2' | 'areaFromPyeong'> {

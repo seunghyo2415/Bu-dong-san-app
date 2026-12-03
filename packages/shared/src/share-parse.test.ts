@@ -105,4 +105,14 @@ describe('당근 매물 제목에 단지명이 없을 때', () => {
     expect(r.address).toBe('울산 남구 신정로 123');
     expect(r.complexName).toBe('신정협성휴포레');
   });
+
+  it('금액으로 말이 안 되는 작은 숫자(관리비 등)는 가격으로 읽지 않는다', () => {
+    expect(parseSharedText('수앤에스 매매 관리비 7만 84㎡').price).toBeNull();
+    expect(parseSharedText('그린뜰 매매 17만원').price).toBeNull();
+  });
+  it('단위 없이 적은 큰 숫자는 만원으로 본다', () => {
+    expect(parseSharedText('우정코아루 매매 17,000 84㎡').price).toBe(17000);
+    expect(parseSharedText('벽산강변타운 전세 15000 2층').price).toBe(15000);
+    expect(parseSharedText('그린뜰 매매 84㎡ 2층').price).toBeNull();
+  });
 });
