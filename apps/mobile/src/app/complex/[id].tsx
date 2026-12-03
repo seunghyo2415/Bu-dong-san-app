@@ -15,7 +15,9 @@ import { ParkingSection } from '@/features/complex/ParkingSection';
 import { PriceSection } from '@/features/complex/PriceSection';
 import { SummarySection } from '@/features/complex/SummarySection';
 import { disableTradeAlerts, enableTradeAlerts } from '@/features/alerts/push';
+import { RatingSheet } from '@/features/ratings/RatingSheet';
 import { useAppStore } from '@/stores/app-store';
+import { useRatings } from '@/stores/ratings';
 import { radius, space, usePalette } from '@/theme/colors';
 
 const SECTIONS = ['요약', '주차', '시세', '위치', '매물', '이야기', '정보'] as const;
@@ -32,6 +34,8 @@ export default function ComplexScreen() {
   const heights = useRef<Record<string, number>>({});
   const [active, setActive] = useState<Section>('요약');
   const [memoOpen, setMemoOpen] = useState(false);
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const myRating = useRatings((st) => st.ratings[id as string]);
   const [memoDraft, setMemoDraft] = useState('');
 
   const markSeen = useAppStore((s) => s.markSeen);
@@ -192,11 +196,21 @@ export default function ComplexScreen() {
           <Ionicons name="share-outline" size={24} color={c.text} />
           <Text style={{ color: c.text, fontSize: 12, fontWeight: '600' }}>공유</Text>
         </Pressable>
+        <Pressable onPress={() => setRatingOpen(true)} style={styles.action} accessibilityRole="button">
+          <Ionicons name={myRating ? 'heart' : 'heart-outline'} size={24} color={myRating ? c.bad : c.text} />
+          <Text style={{ color: c.text, fontSize: 12, fontWeight: '600' }}>{myRating ? `내 ${myRating.overall}점` : '평가'}</Text>
+        </Pressable>
         <Pressable onPress={() => { setMemoDraft(memo ?? ''); setMemoOpen(true); }} style={styles.action} accessibilityRole="button">
           <Ionicons name={memo ? 'document-text' : 'document-text-outline'} size={24} color={c.text} />
           <Text style={{ color: c.text, fontSize: 12, fontWeight: '600' }}>메모</Text>
         </Pressable>
       </View>
+
+      <RatingSheet
+        visible={ratingOpen}
+        onClose={() => setRatingOpen(false)}
+        complex={{ id: d.id, name: d.name, dongName: d.dongName, recentPrice: d.recentPrice?.value ?? null }}
+      />
 
       <Modal visible={memoOpen} transparent animationType="slide" onRequestClose={() => setMemoOpen(false)}>
         <KeyboardSheet onClose={() => setMemoOpen(false)}>

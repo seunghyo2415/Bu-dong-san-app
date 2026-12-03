@@ -4,12 +4,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, FlatList, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Card, EmptyState } from '@/components/ui';
+import { Card, Chip, EmptyState } from '@/components/ui';
+import { RatedList } from '@/features/ratings/RatedList';
+import { useRatings } from '@/stores/ratings';
 import { DEAL_LABEL, listingPriceText } from '@/features/listings/format';
 import { useListings } from '@/stores/listings';
 import { radius, space, usePalette } from '@/theme/colors';
 
-export default function MyListingsScreen() {
+function SharedListings() {
   const c = usePalette();
   const { listings, remove } = useListings();
   const [paste, setPaste] = useState('');
@@ -100,3 +102,19 @@ const styles = StyleSheet.create({
   go: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.md },
   item: { flexDirection: 'row', gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
 });
+
+/** 매물함: 내가 평가한 집 / 공유받은 매물 */
+export default function MyListingsScreen() {
+  const c = usePalette();
+  const ratedCount = useRatings((s) => Object.keys(s.ratings).length);
+  const [tab, setTab] = useState<'rated' | 'shared'>(ratedCount > 0 ? 'rated' : 'shared');
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <View style={{ flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs }}>
+        <Chip label={`❤️ 내가 평가한 집 ${ratedCount}`} active={tab === 'rated'} onPress={() => setTab('rated')} />
+        <Chip label="📎 공유받은 매물" active={tab === 'shared'} onPress={() => setTab('shared')} />
+      </View>
+      {tab === 'rated' ? <RatedList /> : <SharedListings />}
+    </View>
+  );
+}
