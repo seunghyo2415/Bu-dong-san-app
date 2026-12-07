@@ -54,6 +54,8 @@ function ListingReceive({ shared }: { shared: string }) {
   const [previewTitle, setPreviewTitle] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<ComplexCandidate[]>([]);
   const [chosen, setChosen] = useState<ComplexCandidate | null>(null);
+  // 「지도에서 찾은 곳」에서 고른 항목 (고른 것이 눈에 보이도록 따로 기억)
+  const [kakaoPick, setKakaoPick] = useState<string | null>(null);
   const places = usePlaces();
   const [kakaoPlaces, setKakaoPlaces] = useState<Place[]>([]);
 
@@ -226,14 +228,15 @@ function ListingReceive({ shared }: { shared: string }) {
                 <Text style={{ color: c.textSub, fontSize: 13, marginTop: space.sm }}>지도에서 찾은 곳</Text>
                 {kakaoPlaces.map((p) => {
                   const id = `kakao:${p.id}`;
-                  const on = chosen?.id === id;
+                  const on = kakaoPick === id;
                   return (
                     <Pressable
                       key={id}
                       onPress={() => {
-                        // 우리 데이터에 그 위치(200m 안) 단지가 있으면 그 단지로
-                        const near = candidates.find((cd) => cd.location && Math.hypot((cd.location.lat - p.lat) * 111000, (cd.location.lng - p.lng) * 90000) < 200);
-                        setChosen(near ?? { id, name: p.name, subtitle: p.address, location: { lat: p.lat, lng: p.lng }, distanceM: null, score: 0 });
+                        // 우리 데이터에 그 위치(60m 안) 단지가 있으면 그 단지에 연결하되, 이름은 지도에서 고른 이름으로 보여준다
+                        const near = candidates.find((cd) => cd.location && Math.hypot((cd.location.lat - p.lat) * 111000, (cd.location.lng - p.lng) * 90000) < 60);
+                        setKakaoPick(id);
+                        setChosen(near ? { ...near, name: p.name } : { id, name: p.name, subtitle: p.address, location: { lat: p.lat, lng: p.lng }, distanceM: null, score: 0 });
                         setStep('save');
                       }}
                       style={[styles.cand, { borderColor: on ? c.primary : c.border, backgroundColor: on ? c.chip : 'transparent' }]}
@@ -254,11 +257,12 @@ function ListingReceive({ shared }: { shared: string }) {
               <Text style={{ color: c.textSub, marginTop: space.sm }}>후보가 없어요. 단지명이나 주소를 바꿔 검색해 보세요.</Text>
             ) : (
               candidates.map((cd, i) => {
-                const on = chosen?.id === cd.id;
+                const on = chosen?.id === cd.id && !kakaoPick;
                 return (
                   <Pressable
                     key={cd.id}
                     onPress={() => {
+                      setKakaoPick(null);
                       setChosen(cd);
                       setStep('save');
                     }}

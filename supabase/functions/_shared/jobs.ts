@@ -182,6 +182,7 @@ export async function finish(ctx: JobContext) {
   const a = await ctx.db.rpc<{ new: number; linked: number }>('apt_from_unmatched', { max_groups: 300 });
   if (a?.new) ctx.log(`실거래로 새 아파트 ${a.new}곳`);
   await geocodeOfficetels(ctx);
+  await ctx.db.rpc('fix_junk_names');
   await ctx.db.rpc('backfill_from_buildings');
   const r = await ctx.db.rpc<{ rematched: number }>('rematch_unmatched');
   await ctx.db.rpc('refresh_summaries');
