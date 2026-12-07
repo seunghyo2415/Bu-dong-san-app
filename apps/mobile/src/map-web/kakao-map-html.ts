@@ -12,6 +12,7 @@
  *   - idle        { bbox: { sw, ne }, level }
  *   - markerPress { id, kind, lat, lng }
  *   - mapPress    { lat, lng }
+ *   - roadviewPress { lat, lng }  (거리뷰 모드에서 지도를 눌렀을 때)
  *   - busStopPress { name }
  *   - error       { message }
  *
@@ -200,6 +201,7 @@ export function buildKakaoMapHtml(opts: {
     });
   }
 
+  var rvMode = false;
   window.__fromApp = function (msg) {
     if (!map) return;
     if (msg.type === 'setMarkers') setMarkers(msg.markers, msg.priceLabel);
@@ -215,6 +217,14 @@ export function buildKakaoMapHtml(opts: {
       } else meOverlay.setPosition(pos);
     } else if (msg.type === 'setBusLayer') {
       setBusLayer(msg.routes);
+    } else if (msg.type === 'setRoadviewMode') {
+      // 카카오 로드뷰 길(파란 선)을 지도에 덮고, 누른 곳을 앱에 알려 거리뷰를 연다
+      var on = !!msg.on;
+      if (on !== rvMode) {
+        rvMode = on;
+        if (on) map.addOverlayMapTypeId(kakao.maps.MapTypeId.ROADVIEW);
+        else map.removeOverlayMapTypeId(kakao.maps.MapTypeId.ROADVIEW);
+      }
     } else if (msg.type === 'setTheme') {
       document.body.classList.toggle('dark', !!msg.dark);
     }
@@ -242,6 +252,7 @@ export function buildKakaoMapHtml(opts: {
       kakao.maps.event.addListener(map, 'click', function (e) {
         if (busTip) { busTip.setMap(null); busTip = null; }
         busSelect(null);
+        if (rvMode) { send({ type: 'roadviewPress', lat: e.latLng.getLat(), lng: e.latLng.getLng() }); return; }
         send({ type: 'mapPress', lat: e.latLng.getLat(), lng: e.latLng.getLng() });
       });
       send({ type: 'ready' });

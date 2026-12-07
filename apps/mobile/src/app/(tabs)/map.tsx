@@ -46,6 +46,7 @@ export default function MapScreen() {
   const [showBus, setShowBus] = useState(false);
   // 단지·가격 마커 전체 숨기기 (지도 자체의 주변 정보를 보고 싶을 때)
   const [showMarkers, setShowMarkers] = useState(true);
+  const [rvMode, setRvMode] = useState(false);
   // 통근버스 정류장: 지도에서 누른 정류장 / 위치 옮기는 중인 정류장
   const [busStop, setBusStop] = useState<string | null>(null);
   const [movingStop, setMovingStop] = useState<string | null>(null);
@@ -121,6 +122,8 @@ export default function MapScreen() {
           focus={focus}
           myLocation={myLocation}
           busLayer={busLayer}
+          roadviewMode={rvMode}
+          onRoadviewPress={(pt) => router.push({ pathname: '/roadview', params: { lat: String(pt.lat), lng: String(pt.lng), name: '선택한 곳' } })}
           onIdle={onIdle}
           onMarkerPress={(m) => {
             if (m.kind === 'complex') router.push(`/complex/${m.id}`);
@@ -151,6 +154,7 @@ export default function MapScreen() {
           {mapUsable ? (
             <Chip label={showMarkers ? '🏠 단지 표시 켜짐' : '🏠 단지 표시 꺼짐'} active={showMarkers} onPress={() => setShowMarkers((v) => !v)} />
           ) : null}
+          {mapUsable ? <Chip label="🚶 거리뷰" active={rvMode} onPress={() => setRvMode((v) => !v)} /> : null}
           {commute.routes.length && mapUsable ? <Chip label="🚌 통근버스" active={showBus} onPress={() => setShowBus((v) => !v)} /> : null}
         </ScrollView>
         <MockBadge style={{ marginTop: space.xs }} />

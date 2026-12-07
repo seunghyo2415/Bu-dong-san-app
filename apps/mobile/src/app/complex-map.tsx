@@ -31,6 +31,7 @@ export default function ComplexMapScreen() {
   const commute = useCommute();
   const [showBus, setShowBus] = useState(false);
   const [showNearby, setShowNearby] = useState(false);
+  const [rvMode, setRvMode] = useState(false);
   const [label, setLabel] = useState<Label>('price');
   const [myLocation, setMyLocation] = useState<LatLng | null>(null);
   const [focus, setFocus] = useState<{ location: LatLng; level: number } | null>(null);
@@ -98,6 +99,8 @@ export default function ComplexMapScreen() {
           focus={focus}
           myLocation={myLocation}
           busLayer={busLayer}
+          roadviewMode={rvMode}
+          onRoadviewPress={(pt) => router.push({ pathname: '/roadview', params: { lat: String(pt.lat), lng: String(pt.lng), name: '선택한 곳' } })}
           onIdle={onIdle}
           onMarkerPress={(m) => {
             if (m.kind === 'complex' && m.id !== p.id) router.push(`/complex/${m.id}`);
@@ -124,10 +127,17 @@ export default function ComplexMapScreen() {
           </Text>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          <Chip label="🚶 거리뷰" active={rvMode} onPress={() => setRvMode((v) => !v)} />
           <Chip label="🏘 주변 단지" active={showNearby} onPress={() => setShowNearby((v) => !v)} />
           {commute.routes.length ? <Chip label="🚌 통근버스" active={showBus} onPress={() => setShowBus((v) => !v)} /> : null}
         </ScrollView>
       </View>
+
+      {rvMode ? (
+        <View style={[styles.card, { backgroundColor: c.card, borderColor: c.primary, bottom: insets.bottom + space.lg }]}>
+          <Text style={{ color: c.text, fontSize: 14, flex: 1 }}>🚶 지도에 보이는 <Text style={{ fontWeight: '800', color: c.primary }}>파란 길</Text>을 누르면 그 자리의 거리뷰가 열려요.</Text>
+        </View>
+      ) : null}
 
       {/* 통근버스 정류장을 눌렀을 때: 상태 + 위치 옮기기 */}
       {showBus && (busStop || movingStop) ? (
@@ -167,6 +177,12 @@ export default function ComplexMapScreen() {
             style={[styles.fab, { backgroundColor: c.card, borderColor: c.border }]}
             accessibilityLabel={`이름표: ${label === 'price' ? '가격' : '이름만'}`}>
             <Text style={{ color: c.text, fontWeight: '700', fontSize: 12 }}>{label === 'price' ? '가격' : '이름만'}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push({ pathname: '/roadview', params: { lat: String(center.lat), lng: String(center.lng), name: p.name ?? '' } })}
+            style={[styles.fab, { backgroundColor: c.card, borderColor: c.border }]}
+            accessibilityLabel="이 단지 거리뷰 보기">
+            <Ionicons name="walk" size={22} color={c.primary} />
           </Pressable>
           <Pressable
             onPress={() => setFocus({ location: center, level: 3 })}

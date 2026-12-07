@@ -26,6 +26,9 @@ type Props = {
   onMarkerPress: (m: { id: string; kind: MapMarker['kind']; location: LatLng }) => void;
   onMapPress: (p: LatLng) => void;
   onBusStopPress?: (name: string | null) => void;
+  /** 거리뷰 모드: 켜면 지도에 로드뷰 길이 덮이고, 누른 곳을 onRoadviewPress 로 알림 */
+  roadviewMode?: boolean;
+  onRoadviewPress?: (p: LatLng) => void;
   onError: (message: string) => void;
 };
 
@@ -35,10 +38,11 @@ type FromWeb =
   | { type: 'markerPress'; id: string; kind: MapMarker['kind']; lat: number; lng: number }
   | { type: 'mapPress'; lat: number; lng: number }
   | { type: 'busStopPress'; name: string }
+  | { type: 'roadviewPress'; lat: number; lng: number }
   | { type: 'error'; message: string };
 
 export function KakaoMap(props: Props) {
-  const { markers, priceLabel, focus, myLocation, onIdle, onMarkerPress, onMapPress, onError, onBusStopPress, busLayer = null } = props;
+  const { markers, priceLabel, focus, myLocation, onIdle, onMarkerPress, onMapPress, onError, onBusStopPress, busLayer = null, roadviewMode = false, onRoadviewPress } = props;
   const ref = useRef<WebViewRef>(null);
   const [ready, setReady] = useState(false);
   const dark = useColorScheme() === 'dark';
@@ -69,6 +73,10 @@ export function KakaoMap(props: Props) {
   }, [ready, busLayer, post]);
 
   useEffect(() => {
+    if (ready) post({ type: 'setRoadviewMode', on: roadviewMode });
+  }, [ready, roadviewMode, post]);
+
+  useEffect(() => {
     if (ready) post({ type: 'setTheme', dark });
   }, [ready, dark, post]);
 
@@ -94,6 +102,9 @@ export function KakaoMap(props: Props) {
       case 'mapPress':
         onBusStopPress?.(null);
         onMapPress({ lat: msg.lat, lng: msg.lng });
+        break;
+      case 'roadviewPress':
+        onRoadviewPress?.({ lat: msg.lat, lng: msg.lng });
         break;
       case 'busStopPress':
         onBusStopPress?.(msg.name);
