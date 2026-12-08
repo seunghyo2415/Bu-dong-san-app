@@ -68,7 +68,6 @@ export default function RootLayout() {
             <Stack.Screen name="commute" options={{ title: '통근버스 노선' }} />
             <Stack.Screen name="workplaces" options={{ title: '내 직장' }} />
             <Stack.Screen name="calculators" options={{ title: '계산기' }} />
-            <Stack.Screen name="travel" options={{ title: '나트랑 준비물' }} />
             <Stack.Screen name="about" options={{ title: '안내' }} />
           </Stack>
           {Platform.OS === 'web' ? null : <UpdateBanner />}
