@@ -69,6 +69,7 @@ export default function SettingsScreen() {
         <Item icon="briefcase-outline" title="내 직장" sub={workplaces.length ? workplaces.map((w) => w.name).join(', ') : '등록하면 단지마다 거리·길찾기 표시'} href="/workplaces" />
         <Item icon="bus-outline" title="통근버스 노선" sub={routes ? `노선 ${routes}개 불러옴` : '회사 노선표 파일을 불러와 지도에 표시'} href="/commute" />
         <Item icon="calculator-outline" title="계산기" sub="취득세 · 대출 이자 · 전세가율/갭" href="/calculators" />
+        <Item icon="airplane-outline" title="나트랑 여행 준비물" sub="챙길 것 체크리스트" href="/travel" />
       </Card>
 
       <Card>
