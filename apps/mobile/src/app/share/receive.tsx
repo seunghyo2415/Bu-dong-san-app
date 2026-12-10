@@ -123,7 +123,15 @@ function ListingReceive({ shared }: { shared: string }) {
       setStep('finding');
       try {
         const list = p.complexName || p.address || p.dongName ? await lookup({ name: p.complexName, address: p.address, dong: p.dongName }) : [];
-        if (alive) setCandidates(list);
+        if (alive) {
+          setCandidates(list);
+          // 이름·위치가 거의 같은 단지가 있으면 미리 골라 둔다 (바꾸고 싶으면 다른 걸 누르면 됨)
+          if (list[0] && list[0].score >= 1.2) {
+            setChosen(list[0]);
+            setStep('save');
+            return;
+          }
+        }
       } catch {
         if (alive) setCandidates([]);
       }
@@ -154,9 +162,20 @@ function ListingReceive({ shared }: { shared: string }) {
     [chosen, price, dealType, area, trades.data, today],
   );
 
-  const save = () => {
+  const save = async () => {
+    // 지도에서 고른 곳이면, 우리 단지 목록에서 같은 건물을 한 번 더 찾아 연결한다 (이름이 "SK뷰"/"SK VIEW"처럼 달라도 위치로)
+    let target: ComplexCandidate | null = chosen && !isKakaoOnly ? chosen : null;
+    if (!target && chosen) {
+      try {
+        const r = await dataSource.findCandidates({ name: chosen.name, address: null, dong: null, near: chosen.location });
+        const t = r[0];
+        if (t && ((t.distanceM != null && t.distanceM <= 150) || t.score >= 1)) target = t;
+      } catch {
+        /* 못 찾으면 연결 없이 저장 */
+      }
+    }
     const item = addListing({
-      complexId: chosen && !isKakaoOnly ? chosen.id : null,
+      complexId: target ? target.id : null,
       complexName: chosen?.name ?? parsed.complexName,
       source: sourceOf(parsed.url),
       url: parsed.url,
@@ -169,7 +188,7 @@ function ListingReceive({ shared }: { shared: string }) {
       memo,
       parseStatus: usedPreview ? 'preview' : 'text',
     });
-    if (chosen && !isKakaoOnly) router.replace(`/complex/${chosen.id}?savedListing=${item.id}`);
+    if (target) router.replace(`/complex/${target.id}?savedListing=${item.id}`);
     else router.replace('/my-listings');
   };
 

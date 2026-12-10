@@ -1,6 +1,7 @@
 import { formatArea } from '@ulsan/shared';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { dataSource } from '@/data';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { formatManwon } from '@ulsan/shared';
@@ -26,6 +27,27 @@ export default function ListingScreen() {
       setRentText(listing.monthlyRent != null ? String(listing.monthlyRent) : '');
     }
   }, [listing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 단지에 연결 안 된 채 저장된 매물: 이름으로 단지를 다시 찾아 연결하고 단지 화면으로 보낸다
+  useEffect(() => {
+    if (!listing || listing.complexId || !listing.complexName) return;
+    let alive = true;
+    (async () => {
+      try {
+        const r = await dataSource.findCandidates({ name: listing.complexName, address: null, dong: null });
+        const t = r[0];
+        if (alive && t && ((t.distanceM != null && t.distanceM <= 150) || t.score >= 1)) {
+          update(listing.id, { complexId: t.id });
+          router.replace(`/complex/${t.id}?savedListing=${listing.id}`);
+        }
+      } catch {
+        /* 못 찾으면 그대로 */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [listing?.id, listing?.complexId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!listing) {
     return (
